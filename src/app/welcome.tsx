@@ -37,7 +37,7 @@ export default function Welcome() {
       <Card>
         <ThemedText type="smallBold">Run a business?</ThemedText>
         <ThemedText type="small" themeColor="textSecondary">
-          Start your own. You become its owner and can invite your team and customers.
+          Start your own. You become its owner and can invite your coaches and clients.
         </ThemedText>
         <Button title="Start a business" icon="sparkles" onPress={() => router.push('/new-business')} />
       </Card>

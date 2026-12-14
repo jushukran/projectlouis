@@ -19,7 +19,7 @@ business must never read, change or reference another business's rows.
 - Tenant tables: `org_id uuid not null references organizations on delete cascade`, then
   `call public.make_tenant_table('public.<t>')` (index, RLS, RESTRICTIVE `org_scope`, `definer_all`,
   `unique (org_id, id)`, subscription write policies). Children: ONE composite FK `(org_id, parent_id) references
-  parent (org_id, id)`; never a second FK on the same column (PostgREST PGRST201). Example: `items`.
+  parent (org_id, id)`; never a second FK on the same column (PostgREST PGRST201). Example: `client_profiles` → `org_members`.
 - RPCs (`security definer`, `set search_path = public`) are owned by `app_definer` (NOLOGIN, no bypassrls): RLS
   applies inside them, so they can't leave the caller's business. `alter function … owner to app_definer` after
   every one. Postgres-owned exceptions are listed and reviewed in `supabase/tests/02_catalog_test.sql`.

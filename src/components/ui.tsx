@@ -193,6 +193,45 @@ export function Chips<T extends string | number>({
   );
 }
 
+/** Pick any number of options (toggle chips). */
+export function MultiChips<T extends string>({
+  options,
+  value,
+  onChange,
+}: {
+  options: readonly { value: T; label: string }[];
+  value: readonly T[];
+  onChange: (v: T[]) => void;
+}) {
+  const theme = useTheme();
+  return (
+    <View style={styles.chips}>
+      {options.map((o) => {
+        const selected = value.includes(o.value);
+        return (
+          <Pressable
+            key={o.value}
+            accessibilityRole="checkbox"
+            accessibilityState={{ checked: selected }}
+            onPress={() => onChange(selected ? value.filter((v) => v !== o.value) : [...value, o.value])}
+            style={({ pressed }) => [
+              styles.chip,
+              {
+                backgroundColor: selected ? theme.tintSoft : theme.surface,
+                borderColor: selected ? theme.tint : theme.border,
+                opacity: pressed ? 0.8 : 1,
+              },
+            ]}>
+            <ThemedText type={selected ? 'smallBold' : 'small'} style={{ color: selected ? theme.tint : theme.text }}>
+              {o.label}
+            </ThemedText>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
 /** Two to four mutually exclusive views of the same thing (a sliding-pill switch). */
 export function Segmented<T extends string>({
   options,

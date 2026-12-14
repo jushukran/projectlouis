@@ -1,6 +1,6 @@
 -- Identity, businesses, invites and team management. Builds the fixture later files reuse:
---   org `alpha`: owner@a.test (owner), staff@a.test (staff), cust@a.test (customer), item "A1" for cust@a.test
---   org `beta`:  owner@b.test (owner), staff@b.test (staff), cust@b.test (customer), item "B1" for cust@b.test
+--   org `alpha`: owner@a.test (owner), staff@a.test (staff), cust@a.test (customer, onboarded: a client_profiles row)
+--   org `beta`:  owner@b.test (owner), staff@b.test (staff), cust@b.test (customer, onboarded)
 
 -- ───────────────────────── Signup and starting a business ─────────────────────────
 
@@ -145,17 +145,21 @@ select pg_temp.new_user('walkin@b.test', null, 'beta');
 select pg_temp.check((select role from public.org_members where user_id = pg_temp.uid('walkin@b.test')) = 'pending',
   'signup from a business link joins as pending');
 
--- ───────────────────────── Fixture items ─────────────────────────
+-- ───────────────────────── Fixture: client intake answers ─────────────────────────
 
-select pg_temp.act_as('owner@a.test');
+select pg_temp.act_as('cust@a.test');
 set role authenticated;
-insert into public.items (title, customer_id) values ('A1', pg_temp.uid('cust@a.test'));
+select pg_temp.check((public.save_client_profile($j${"goals": ["lose_fat"], "experience": "beginner",
+  "activity_level": "light", "days_per_week": 3, "parq_heart": false, "parq_chest_pain": false, "parq_dizziness": false,
+  "parq_chronic": false, "parq_medication": false, "parq_bone_joint": false, "parq_supervision": false}$j$, true)
+  ->> 'ok')::boolean, 'a client finishes onboarding');
 reset role;
-select pg_temp.act_as('owner@b.test');
+select pg_temp.act_as('cust@b.test');
 set role authenticated;
-insert into public.items (title, customer_id) values ('B1', pg_temp.uid('cust@b.test'));
-select pg_temp.expect_error($$insert into public.items (title, customer_id) values ('bad', pg_temp.uid('cust@a.test'))$$,
-  'an item can''t point at a member of another business (composite FK)');
+select pg_temp.check((public.save_client_profile($j${"goals": ["get_stronger"], "experience": "advanced",
+  "activity_level": "very_active", "days_per_week": 5, "parq_heart": false, "parq_chest_pain": false,
+  "parq_dizziness": false, "parq_chronic": false, "parq_medication": false, "parq_bone_joint": true,
+  "parq_supervision": false}$j$, true) ->> 'ok')::boolean, 'a client in the other business finishes onboarding');
 reset role;
 
 \echo 'ALL ORG CHECKS PASSED'

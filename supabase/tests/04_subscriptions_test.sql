@@ -12,9 +12,13 @@ update public.org_subscriptions set trial_ends_at = now() - interval '30 days' w
 select pg_temp.act_as('owner@b.test');
 set role authenticated;
 select pg_temp.check(public.org_active(), 'flag off: a lapsed business still writes');
-insert into public.items (title) values ('B-flag-off');
 select pg_temp.expect_error($$update public.platform_settings set subscriptions_enabled = true where id$$,
   'members can''t flip the platform flag');
+reset role;
+select pg_temp.act_as('cust@b.test');
+set role authenticated;
+select pg_temp.check((public.save_client_profile('{"goals": ["endurance"], "experience": "advanced", "activity_level": "very_active", "days_per_week": 4, "parq_heart": false, "parq_chest_pain": false, "parq_dizziness": false, "parq_chronic": false, "parq_medication": false, "parq_bone_joint": false, "parq_supervision": false}') ->> 'ok')::boolean,
+  'flag off: a lapsed business''s client still saves');
 reset role;
 
 update public.platform_settings set subscriptions_enabled = true where id;
@@ -22,13 +26,14 @@ update public.platform_settings set subscriptions_enabled = true where id;
 select pg_temp.act_as('owner@b.test');
 set role authenticated;
 select pg_temp.check(not public.org_active(), 'flag on: a lapsed business is inactive');
-select pg_temp.check((select count(*) from public.items) >= 2, 'a lapsed business still reads its data');
-select pg_temp.expect_error($$insert into public.items (title) values ('B-lapsed')$$, 'a lapsed business can''t insert');
-select pg_temp.check((select public.set_item_status((select id from public.items where title = 'B1'), 'done') ->> 'ok') is null
-                     or not exists (select 1 from public.items where title = 'B1' and status = 'done'),
+select pg_temp.check((select count(*) from public.client_profiles) >= 1, 'a lapsed business still reads its data');
+select pg_temp.expect_error($$update public.client_profiles set health_notes = 'x' where true$$, 'the API can''t write intake answers directly');
+reset role;
+select pg_temp.act_as('cust@b.test');
+set role authenticated;
+select pg_temp.expect_error($$select public.save_client_profile('{"goals": ["mobility"], "experience": "advanced", "activity_level": "very_active", "days_per_week": 4, "parq_heart": false, "parq_chest_pain": false, "parq_dizziness": false, "parq_chronic": false, "parq_medication": false, "parq_bone_joint": false, "parq_supervision": false}')$$,
   'a lapsed business can''t write through RPCs either');
-update public.items set title = 'B1-changed' where title = 'B1';
-select pg_temp.check(not exists (select 1 from public.items where title = 'B1-changed'), 'a lapsed business can''t update');
+select pg_temp.check((select goals from public.client_profiles) = '{endurance}', 'and the answers are unchanged');
 reset role;
 
 -- Grace period: trial ended 3 days ago, grace is 7 → still writes.

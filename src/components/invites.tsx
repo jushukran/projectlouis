@@ -9,7 +9,7 @@ import { supabase } from '@/lib/supabase';
 import type { MyInvite } from '@/lib/types';
 import { must, useLoad } from '@/lib/use-load';
 
-const AS: Record<MyInvite['role'], string> = { staff: 'staff', customer: 'a customer' };
+const AS: Record<MyInvite['role'], string> = { staff: 'a coach', customer: 'a client' };
 
 /** Open invites for the signed-in user's email (my_invites matches on the auth email server-side). */
 export function useMyInvites() {

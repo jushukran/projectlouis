@@ -1,16 +1,10 @@
-import type { ItemStatus, MemberRole } from '@/lib/types';
+import type { MemberRole } from '@/lib/types';
 
 export const ROLE_LABEL: Record<MemberRole, string> = {
   owner: 'Owner',
-  staff: 'Staff',
-  customer: 'Customer',
+  staff: 'Coach',
+  customer: 'Client',
   pending: 'Waiting for access',
-};
-
-export const ITEM_STATUS_LABEL: Record<ItemStatus, string> = {
-  open: 'Open',
-  done: 'Done',
-  archived: 'Archived',
 };
 
 export function formatDay(iso: string) {

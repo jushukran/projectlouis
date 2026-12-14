@@ -12,13 +12,13 @@ import { must, useLoad } from '@/lib/use-load';
 
 const ROLE_TONE: Record<MemberRole, Tone> = { owner: 'info', staff: 'success', customer: 'neutral', pending: 'warning' };
 const INVITE_ROLES = [
-  { value: 'staff', label: 'Staff' },
-  { value: 'customer', label: 'Customer' },
+  { value: 'staff', label: 'Coach' },
+  { value: 'customer', label: 'Client' },
 ] as const;
 const ASSIGNABLE = [
   { value: 'owner', label: 'Owner' },
-  { value: 'staff', label: 'Staff' },
-  { value: 'customer', label: 'Customer' },
+  { value: 'staff', label: 'Coach' },
+  { value: 'customer', label: 'Client' },
 ] as const;
 
 /**
@@ -40,7 +40,7 @@ export function TeamTab() {
   }, [isOwner]);
 
   const [email, setEmail] = useState('');
-  const [inviteRole, setInviteRole] = useState<'staff' | 'customer'>('staff');
+  const [inviteRole, setInviteRole] = useState<'staff' | 'customer'>('customer');
   const [busy, setBusy] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);

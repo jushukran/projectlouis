@@ -28,7 +28,7 @@ select c.relname::text as t from pg_class c
  where c.relnamespace = 'public'::regnamespace and c.relkind = 'r'
    and c.relname not in ('org_members', 'org_subscriptions');
 
-select pg_temp.check((select count(*) from tenant_tables) >= 2, 'tenant tables found (org_invites, items, …)');
+select pg_temp.check((select count(*) from tenant_tables) >= 2, 'tenant tables found (org_invites, client_profiles, …)');
 
 select pg_temp.check(
   not exists (select 1 from tenant_tables tt

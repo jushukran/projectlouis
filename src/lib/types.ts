@@ -1,7 +1,6 @@
 // Mirrors supabase/migrations — update both together. Before writing a query, grep the real column names there.
 
 export type MemberRole = 'owner' | 'staff' | 'customer' | 'pending';
-export type ItemStatus = 'open' | 'done' | 'archived';
 
 export type Profile = {
   id: string;
@@ -97,18 +96,76 @@ export type OrgSubscription = {
   updated_at: string;
 };
 
-/** Example feature table (supabase/migrations/*_items_example.sql). */
-export type Item = {
+export type Goal =
+  | 'lose_fat'
+  | 'build_muscle'
+  | 'get_stronger'
+  | 'endurance'
+  | 'mobility'
+  | 'general_health'
+  | 'sport'
+  | 'rehab'
+  | 'confidence';
+export type Experience = 'new' | 'beginner' | 'intermediate' | 'advanced';
+export type ActivityLevel = 'sedentary' | 'light' | 'moderate' | 'very_active';
+export type Sex = 'female' | 'male' | 'other' | 'unsaid';
+export type Units = 'metric' | 'imperial';
+export type InjuryArea =
+  | 'neck'
+  | 'shoulder'
+  | 'elbow_wrist'
+  | 'upper_back'
+  | 'lower_back'
+  | 'hip'
+  | 'knee'
+  | 'ankle_foot'
+  | 'other';
+export type Weekday = 'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat' | 'sun';
+export type DayTime = 'early' | 'morning' | 'midday' | 'afternoon' | 'evening';
+export type TrainingLocation = 'gym' | 'home' | 'outdoors' | 'online';
+export type ParqKey =
+  | 'parq_heart'
+  | 'parq_chest_pain'
+  | 'parq_dizziness'
+  | 'parq_chronic'
+  | 'parq_medication'
+  | 'parq_bone_joint'
+  | 'parq_supervision';
+
+/** What the client fills in (save_client_profile's p_answers: every key, a missing one clears it). */
+export type ClientAnswers = {
+  goals: Goal[];
+  goal_note: string | null;
+  experience: Experience | null;
+  activity_level: ActivityLevel | null;
+  sex: Sex | null;
+  birth_year: number | null;
+  units: Units;
+  /** Always metric in the database; `units` is only how they're shown. */
+  height_cm: number | null;
+  weight_kg: number | null;
+  body_fat_pct: number | null;
+  injury_areas: InjuryArea[];
+  health_notes: string | null;
+  days_per_week: number | null;
+  session_minutes: 20 | 30 | 45 | 60 | 90 | null;
+  available_days: Weekday[];
+  preferred_times: DayTime[];
+  locations: TrainingLocation[];
+} & Record<ParqKey, boolean | null>;
+
+/** client_profiles: one client's intake in one business (team: all; a client: their own). */
+export type ClientProfile = ClientAnswers & {
   id: string;
   org_id: string;
-  title: string;
-  body: string | null;
-  status: ItemStatus;
-  customer_id: string | null;
-  created_by: string | null;
+  user_id: string;
+  /** Any health-screen yes: the coach follows up before training. */
+  parq_flag: boolean;
+  /** Onboarding finished (server time); null = in progress. */
+  submitted_at: string | null;
+  updated_at: string;
   created_at: string;
-  done_at: string | null;
 };
 
 /** Expected refusals from RPCs come back as values, not errors. */
-export type RpcResult = { ok: true } | { ok: false; reason: string };
+export type RpcResult = { ok: true } | { ok: false; reason: string; field?: string; missing?: string[] };

@@ -82,7 +82,7 @@ else
 fi
 
 # Every table in supabase/migrations. Add yours here as you create them.
-TABLES=(profiles organizations org_members org_invites org_subscriptions platform_settings items)
+TABLES=(profiles organizations org_members org_invites org_subscriptions platform_settings client_profiles)
 for t in "${TABLES[@]}"; do
   request GET "/rest/v1/$t?select=*&limit=1"
   if [[ "$STATUS" == 200 && "$BODY" == "[]" ]]; then
@@ -108,10 +108,9 @@ check_rpc() {
     bad "function $fn answered an anonymous caller (HTTP $STATUS): ${BODY:0:160}"
   fi
 }
-ZERO=00000000-0000-0000-0000-000000000000
 check_rpc create_organization '{"p_name":"x","p_slug":"x","p_timezone":"UTC"}'
 check_rpc create_invite '{"p_email":"x@example.com","p_role":"staff"}'
-check_rpc set_item_status "{\"p_item\":\"$ZERO\",\"p_status\":\"done\"}"
+check_rpc save_client_profile '{"p_answers":{},"p_submit":false}'
 check_rpc delete_my_account '{}'
 check_rpc set_org_subscription '{"p_customer":"cus_x","p_subscription":"sub_x","p_status":"active","p_trial_end":null,"p_period_end":null}'
 
