@@ -2,13 +2,15 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { PhaseTag } from '@/components/cycle-ui';
 import { ThemedText } from '@/components/themed-text';
 import { Badge, Card, Empty, ErrorText, Loading, Segmented, type Tone } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { useAuth } from '@/lib/auth';
+import { addDays, localDate, predict, type Prediction } from '@/lib/cycle';
 import { GOALS, labelsOf, onboardingStatus, STATUS_LABEL, type OnboardingStatus } from '@/lib/intake';
 import { supabase } from '@/lib/supabase';
-import type { ClientProfile, OrgPerson } from '@/lib/types';
+import type { ClientProfile, CycleDay, CycleSettings, OrgPerson } from '@/lib/types';
 import { must, useLoad } from '@/lib/use-load';
 
 export const STATUS_TONE: Record<OnboardingStatus, Tone> = { not_started: 'neutral', in_progress: 'warning', done: 'success' };
@@ -21,12 +23,22 @@ export function ClientsTab() {
   const { role } = useAuth();
   const [filter, setFilter] = useState<Filter>('all');
   const { data, error, loading } = useLoad(async () => {
-    const [people, profiles] = await Promise.all([
+    const today = localDate(new Date());
+    const [people, profiles, cycles, periodDays] = await Promise.all([
       supabase.from('org_people').select('*').eq('role', 'customer').order('created_at', { ascending: false }),
       supabase.from('client_profiles').select('user_id, goals, parq_flag, submitted_at'),
+      // RLS: only clients who share their cycle.
+      supabase.from('cycle_settings').select('user_id, status').neq('status', 'not_applicable'),
+      supabase.from('cycle_days').select('user_id, day, flow').not('flow', 'is', null).gte('day', addDays(today, -400)),
     ]);
     const byUser = new Map((must(profiles) as Summary[]).map((p) => [p.user_id, p]));
-    return (must(people) as OrgPerson[]).map((person) => ({ person, profile: byUser.get(person.id) ?? null }));
+    const tracking = new Set((must(cycles) as Pick<CycleSettings, 'user_id'>[]).map((c) => c.user_id));
+    const days = must(periodDays) as Pick<CycleDay, 'user_id' | 'day' | 'flow'>[];
+    return (must(people) as OrgPerson[]).map((person) => ({
+      person,
+      profile: byUser.get(person.id) ?? null,
+      cycle: tracking.has(person.id) ? predict(days.filter((d) => d.user_id === person.id), today) : null,
+    }));
   }, []);
 
   if (loading && !data) return <Loading />;
@@ -52,7 +64,7 @@ export function ClientsTab() {
       />
       <ErrorText>{error}</ErrorText>
       {rows.length ? (
-        rows.map(({ person, profile }) => {
+        rows.map(({ person, profile, cycle }) => {
           const status = onboardingStatus(profile);
           const goals = profile ? labelsOf(GOALS, profile.goals) : [];
           return (
@@ -67,6 +79,7 @@ export function ClientsTab() {
               <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
                 {goals.length ? goals.join(' · ') : person.email}
               </ThemedText>
+              {cycle?.phase ? <PhaseTag prediction={cycle as Prediction} /> : null}
             </Card>
           );
         })

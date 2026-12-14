@@ -290,3 +290,70 @@ export type SetLog = {
   done: boolean;
   logged_at: string;
 };
+
+// ───────────── Cycle tracking (supabase/migrations/*_cycle.sql) ─────────────
+
+export type CycleStatus = 'regular' | 'irregular' | 'not_applicable';
+export type CycleReason = 'pregnant' | 'menopause' | 'hormonal_contraception' | 'other';
+export type Flow = 'spotting' | 'light' | 'medium' | 'heavy';
+export type Symptom =
+  | 'cramps'
+  | 'bloating'
+  | 'headache'
+  | 'breast_tenderness'
+  | 'acne'
+  | 'cravings'
+  | 'low_energy'
+  | 'high_energy'
+  | 'mood_low'
+  | 'irritable'
+  | 'mood_great'
+  | 'poor_sleep'
+  | 'high_libido';
+export type Mucus = 'dry' | 'sticky' | 'creamy' | 'watery' | 'egg_white';
+export type LhTest = 'negative' | 'positive';
+export type CyclePhase = 'menstrual' | 'follicular' | 'ovulatory' | 'luteal';
+export type CycleTopic = 'nutrition' | 'training' | 'self_care';
+
+/** cycle_settings: one per client membership (a client: own; the team: only while share_with_team). */
+export type CycleSettings = {
+  id: string;
+  org_id: string;
+  user_id: string;
+  /** null = never answered (logging a day creates the row). */
+  status: CycleStatus | null;
+  /** Only with not_applicable. */
+  reason: CycleReason | null;
+  share_with_team: boolean;
+  updated_at: string;
+  created_at: string;
+};
+
+/** cycle_days: one per client per local date; written only by log_cycle_day. */
+export type CycleDay = {
+  id: string;
+  org_id: string;
+  user_id: string;
+  /** The client's local date, 'YYYY-MM-DD'. */
+  day: string;
+  flow: Flow | null;
+  symptoms: Symptom[];
+  mucus: Mucus | null;
+  lh_test: LhTest | null;
+  /** Basal body temperature, °C to 2 decimals (PostgREST returns numeric as a number). */
+  bbt_c: number | null;
+  updated_at: string;
+  created_at: string;
+};
+
+/** cycle_guidance: one block per (phase, topic) per business (team writes, clients read). */
+export type CycleGuidance = {
+  id: string;
+  org_id: string;
+  phase: CyclePhase;
+  topic: CycleTopic;
+  title: string;
+  body: string;
+  updated_at: string;
+  created_at: string;
+};

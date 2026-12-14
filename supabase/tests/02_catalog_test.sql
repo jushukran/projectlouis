@@ -94,6 +94,7 @@ select pg_temp.check(
                where has_function_privilege('authenticated', p.oid, 'execute')
                  and (p.prorettype = 'trigger'::regtype
                       or p.proname in ('join_member', 'caller_email', 'make_tenant_table', 'account_has_records',
+                                       'cycle_guidance_defaults',
                                        'slug_taken', 'set_billing_customer', 'set_org_subscription'))),
   'internal helpers and trigger functions are not callable from the API');
 

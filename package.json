@@ -45,6 +45,7 @@
     "lint": "expo lint",
     "typecheck": "tsc --noEmit",
     "test:db": "scripts/test-db.sh",
+    "test:cycle": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/check-cycle.mjs",
     "export:web": "expo export -p web"
   },
   "private": true

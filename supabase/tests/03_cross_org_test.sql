@@ -118,8 +118,27 @@ begin
   perform pg_temp.try(format($q$select public.finish_workout(%L)$q$, p->>'session'));
 end $$;
 
+-- Cycle tracking (settings, day logs, guidance). p holds the victim's ids.
+create function pg_temp.attack_cycle(p jsonb) returns void language plpgsql as $$
+begin
+  perform pg_temp.try(format($q$update public.cycle_settings set share_with_team = false where id = %L$q$, p->>'settings'));
+  perform pg_temp.try(format($q$delete from public.cycle_settings where id = %L$q$, p->>'settings'));
+  perform pg_temp.try(format($q$insert into public.cycle_settings (org_id, user_id) values (%L, %L)$q$, p->>'org_id', p->>'client'));
+  perform pg_temp.try(format($q$update public.cycle_days set flow = 'heavy' where id = %L$q$, p->>'day'));
+  perform pg_temp.try(format($q$delete from public.cycle_days where id = %L$q$, p->>'day'));
+  perform pg_temp.try(format($q$insert into public.cycle_days (org_id, user_id, day, flow) values (%L, %L, current_date - 3, 'light')$q$,
+                             p->>'org_id', p->>'client'));
+  perform pg_temp.try(format($q$update public.cycle_guidance set body = 'pwned' where id = %L$q$, p->>'guidance'));
+  perform pg_temp.try(format($q$delete from public.cycle_guidance where id = %L$q$, p->>'guidance'));
+  perform pg_temp.try(format($q$insert into public.cycle_guidance (org_id, phase, topic, title, body)
+                               values (%L, 'luteal', 'nutrition', 'pwned', 'pwned')$q$, p->>'org_id'));
+  -- log_cycle_day / save_cycle_settings take no ids: they write only the caller's own rows in current_org(), so
+  -- the only way at a victim is switch_org (attacked above). Calling them here would change the attacker's org.
+  perform pg_temp.try($q$select public.seed_cycle_guidance()$q$);
+end $$;
+
 grant execute on function pg_temp.foreign_rows(), pg_temp.try(text), pg_temp.attack(text, text, text, text),
-  pg_temp.attack_programs(jsonb) to authenticated;
+  pg_temp.attack_programs(jsonb), pg_temp.attack_cycle(jsonb) to authenticated;
 
 -- Program fixture in each business: the owner builds and assigns, the client logs one set of an open session.
 create temp table prog (org text primary key, ids jsonb);
@@ -153,6 +172,36 @@ begin
 end $$;
 select pg_temp.check((select count(*) from prog where (select count(*) from jsonb_each_text(ids) where value is not null) = 8) = 2,
   'fixture: both businesses have an exercise, program, workout, entry, assignment and an open logged session');
+
+-- Cycle fixture in each business: the owner seeds guidance; the client logs yesterday (sharing on by default).
+create temp table cyc (org text primary key, ids jsonb);
+grant select on cyc to authenticated;
+do $$
+declare
+  o text;
+begin
+  foreach o in array array['a', 'b'] loop
+    perform pg_temp.act_as('owner@' || o || '.test');
+    set local role authenticated;
+    if (public.seed_cycle_guidance() ->> 'added')::int <> 12 then raise exception 'FAIL: fixture seed_cycle_guidance'; end if;
+    reset role;
+    perform pg_temp.act_as('cust@' || o || '.test');
+    set local role authenticated;
+    if not (public.log_cycle_day(current_date - 1, 'medium', '{cramps,bloating}', null, null, 36.45) ->> 'ok')::boolean then
+      raise exception 'FAIL: fixture log_cycle_day';
+    end if;
+    reset role;
+  end loop;
+end $$;
+insert into cyc
+select s, jsonb_build_object('org_id', pg_temp.org(s),
+         'client', (select user_id from public.cycle_days where org_id = pg_temp.org(s)),
+         'settings', (select id from public.cycle_settings where org_id = pg_temp.org(s)),
+         'day', (select id from public.cycle_days where org_id = pg_temp.org(s)),
+         'guidance', (select id from public.cycle_guidance where org_id = pg_temp.org(s) and phase = 'follicular' and topic = 'nutrition'))
+  from unnest(array['alpha', 'beta']) s;
+select pg_temp.check((select count(*) from cyc where (select count(*) from jsonb_each_text(ids) where value is not null) = 5) = 2,
+  'fixture: both businesses have a client cycle log, settings and a guidance block');
 
 -- Victim targets, read as postgres.
 create temp table target (org text primary key, profile text, member text, invite text, org_id text);
@@ -207,6 +256,8 @@ select pg_temp.check((select count(*) from public.client_profiles) = 1
 select pg_temp.check((select count(*) from public.profiles) = 1, 'a customer sees only their own profile');
 select pg_temp.check((select count(*) from public.programs) = 1 and (select count(*) from public.exercises) = 1
                  and (select count(*) from public.set_logs) = 1, 'a client sees their own program, its exercise and their log');
+select pg_temp.check((select count(*) from public.cycle_days) = 1 and (select count(*) from public.cycle_settings) = 1
+                 and (select count(*) from public.cycle_guidance) = 12, 'a client sees their own cycle log and the business''s guidance');
 reset role;
 
 select pg_temp.act_as('walkin@b.test');
@@ -218,6 +269,11 @@ select pg_temp.check((select count(*) from public.exercises) + (select count(*) 
                    + (select count(*) from public.workout_sessions) = 0, 'a pending member sees no exercises, programs or logs');
 select pg_temp.check(public.start_workout((select (ids->>'workout')::uuid from prog where org = 'beta')) ->> 'reason' = 'not_client',
   'a pending member can''t start a workout');
+select pg_temp.check((select count(*) from public.cycle_days) + (select count(*) from public.cycle_settings)
+                   + (select count(*) from public.cycle_guidance) = 0, 'a pending member sees no cycle logs, settings or guidance');
+select pg_temp.check(public.log_cycle_day(current_date, 'light', null, null, null, null) ->> 'reason' = 'not_client'
+                 and public.save_cycle_settings('regular', null, true) ->> 'reason' = 'not_client',
+  'a pending member can''t log a cycle day or save cycle settings');
 reset role;
 
 -- One person in two businesses sees only the current one.
@@ -245,6 +301,7 @@ begin
     set local role authenticated;
     perform pg_temp.attack(t.profile, t.member, t.invite, t.org_id);
     perform pg_temp.attack_programs((select ids from prog where org = t.org));
+    perform pg_temp.attack_cycle((select ids from cyc where org = t.org));
     reset role;
   end loop;
   -- Not staff@a.test: they are legitimately staff of beta too.
@@ -254,6 +311,7 @@ begin
     set local role authenticated;
     perform pg_temp.attack(t.profile, t.member, t.invite, t.org_id);
     perform pg_temp.attack_programs((select ids from prog where org = t.org));
+    perform pg_temp.attack_cycle((select ids from cyc where org = t.org));
     reset role;
   end loop;
 end $$;
@@ -274,6 +332,12 @@ select pg_temp.attack_programs((select ids from prog where org = 'alpha'));
 reset role;
 select pg_temp.check((select count(*) from public.set_logs where session_id = (select (ids->>'session')::uuid from prog where org = 'alpha')
                          and reps = 99) = 1, 'positive control: alpha''s own client can log a set through the same calls');
+select pg_temp.act_as('owner@a.test');
+set role authenticated;
+select pg_temp.attack_cycle((select ids from cyc where org = 'alpha'));
+reset role;
+select pg_temp.check(not exists (select 1 from public.cycle_guidance where id = (select (ids->>'guidance')::uuid from cyc where org = 'alpha')),
+  'positive control: alpha''s own owner can edit and delete guidance through the same calls');
 select pg_temp.act_as('owner@a.test');
 set role authenticated;
 select pg_temp.attack((select profile from target where org = 'alpha'), (select member from target where org = 'alpha'),

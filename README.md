@@ -23,6 +23,7 @@ lets anyone ask to join (as "waiting for access"); the owner gives them a role.
 |---|---|
 | Typecheck / lint | `npx tsc --noEmit` · `npx expo lint` |
 | DB tests (throwaway Postgres 16+) | `scripts/test-db.sh` |
+| Cycle prediction checks (pure TS, Node 22.18+) | `npm run test:cycle` |
 | Web build | `npx expo export -p web` |
 | Apply migrations (psql, asks for the password) | `scripts/apply-migrations.sh --dry-run`, then without the flag |
 | Apply migrations without the DB password | `scripts/sql-editor-bundle.sh <dir>` → paste into the SQL Editor |

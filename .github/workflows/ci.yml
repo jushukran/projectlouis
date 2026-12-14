@@ -27,6 +27,8 @@ jobs:
       - run: printf '/// <reference types="expo/types" />\n' > expo-env.d.ts
       - run: npx tsc --noEmit
       - run: npx expo lint
+      - name: Cycle prediction checks
+        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/check-cycle.mjs
       - name: Web build compiles
         run: npx expo export -p web --output-dir /tmp/web-check
 

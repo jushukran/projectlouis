@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { ClientsTab } from '@/components/clients-tab';
+import { CycleTab } from '@/components/cycle-tab';
+import { GuidanceTab } from '@/components/guidance-tab';
 import { MeTab } from '@/components/me-tab';
 import { ProgramsTab } from '@/components/programs-tab';
 import { SettingsTab } from '@/components/settings-tab';
@@ -12,16 +14,18 @@ import { Screen, TabBar, type TabItem } from '@/components/ui';
 import { useTheme } from '@/hooks/use-theme';
 import { useAuth } from '@/lib/auth';
 
-type Tab = 'clients' | 'programs' | 'train' | 'me' | 'team' | 'settings';
+type Tab = 'clients' | 'programs' | 'guidance' | 'train' | 'cycle' | 'me' | 'team' | 'settings';
 
 const TEAM_TABS: readonly TabItem<Tab>[] = [
   { value: 'clients', label: 'Clients', icon: 'users' },
   { value: 'programs', label: 'Programs', icon: 'dumbbell' },
+  { value: 'guidance', label: 'Cycle', icon: 'flower-2' },
   { value: 'team', label: 'Team', icon: 'user-cog' },
   { value: 'settings', label: 'Settings', icon: 'settings' },
 ];
 const CUSTOMER_TABS: readonly TabItem<Tab>[] = [
   { value: 'train', label: 'Train', icon: 'dumbbell' },
+  { value: 'cycle', label: 'Cycle', icon: 'flower-2' },
   { value: 'me', label: 'Me', icon: 'circle-user' },
   { value: 'settings', label: 'Business', icon: 'building-2' },
 ];
@@ -43,6 +47,10 @@ export default function Home() {
             <ClientsTab />
           ) : tab === 'programs' ? (
             <ProgramsTab />
+          ) : tab === 'guidance' ? (
+            <GuidanceTab />
+          ) : tab === 'cycle' ? (
+            <CycleTab />
           ) : tab === 'train' ? (
             <TrainTab />
           ) : tab === 'me' ? (
