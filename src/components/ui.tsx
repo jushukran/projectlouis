@@ -273,7 +273,7 @@ function useTone(tone: Tone) {
   const theme = useTheme();
   return {
     neutral: { fg: theme.textSecondary, bg: theme.backgroundElement },
-    info: { fg: theme.tint, bg: theme.tintSoft },
+    info: { fg: theme.info, bg: theme.infoSoft },
     success: { fg: theme.success, bg: theme.successSoft },
     warning: { fg: theme.warning, bg: theme.warningSoft },
     danger: { fg: theme.danger, bg: theme.dangerSoft },

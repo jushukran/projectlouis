@@ -18,7 +18,7 @@
     "android": {
       "package": "com.projectlouis.projectlouis",
       "adaptiveIcon": {
-        "backgroundColor": "#1B2A41",
+        "backgroundColor": "#0E2A22",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
@@ -33,11 +33,11 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#1B2A41",
+          "backgroundColor": "#0E2A22",
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 160,
           "dark": {
-            "backgroundColor": "#0C121D",
+            "backgroundColor": "#0A1915",
             "image": "./assets/images/splash-icon.png"
           }
         }
