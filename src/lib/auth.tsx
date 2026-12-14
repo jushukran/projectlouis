@@ -1,0 +1,144 @@
+import type { Session } from '@supabase/supabase-js';
+import { createContext, use, useCallback, useEffect, useState, type PropsWithChildren } from 'react';
+
+import { supabase } from '@/lib/supabase';
+import type { MemberRole, Organization, Profile } from '@/lib/types';
+
+export type Membership = {
+  org_id: string;
+  role: MemberRole;
+  deactivated_at: string | null;
+  organization: Organization;
+};
+
+type AuthState = {
+  session: Session | null;
+  profile: Profile | null;
+  /** The role in the active business (from org_members, never from the profile). Null = no business. */
+  role: MemberRole | null;
+  /** The business the user acts in, or null when they have none (or were removed from it). */
+  org: Organization | null;
+  /** Every business the user belongs to, for the switcher. */
+  memberships: Membership[];
+  switchOrg: (orgId: string) => Promise<void>;
+  /** True until the stored session (and its profile) has been read once. */
+  loading: boolean;
+  profileError: string | null;
+  refreshProfile: () => Promise<void>;
+  signOut: () => Promise<void>;
+};
+
+const AuthContext = createContext<AuthState | null>(null);
+
+export function useAuth() {
+  const value = use(AuthContext);
+  if (!value) throw new Error('useAuth must be used inside <AuthProvider>');
+  return value;
+}
+
+/** The active business's branding source; null outside the provider or before sign-in. */
+export function useActiveOrg() {
+  return use(AuthContext)?.org ?? null;
+}
+
+export function AuthProvider({ children }: PropsWithChildren) {
+  const [session, setSession] = useState<Session | null>(null);
+  const [profile, setProfile] = useState<Profile | null>(null);
+  const [memberships, setMemberships] = useState<Membership[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [profileError, setProfileError] = useState<string | null>(null);
+
+  const loadProfile = useCallback(async (userId: string | undefined) => {
+    if (!userId) {
+      setProfile(null);
+      setMemberships([]);
+      setProfileError(null);
+      return;
+    }
+    const [profileRes, membersRes] = await Promise.all([
+      supabase.from('profiles').select('*').eq('id', userId).single(),
+      supabase
+        .from('org_members')
+        .select('org_id, role, deactivated_at, organization:organizations(*)')
+        .eq('user_id', userId)
+        .is('deactivated_at', null),
+    ]);
+    const error = profileRes.error ?? membersRes.error;
+    if (error) {
+      console.error('[auth] loading profile failed', error);
+      setProfileError(error.message);
+      setProfile(null);
+      setMemberships([]);
+      return;
+    }
+    setProfileError(null);
+    setProfile(profileRes.data as Profile);
+    setMemberships((membersRes.data ?? []) as unknown as Membership[]);
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    supabase.auth.getSession().then(async ({ data, error }) => {
+      if (error) console.error('[auth] reading stored session failed', error);
+      if (cancelled) return;
+      setSession(data.session);
+      await loadProfile(data.session?.user.id);
+      if (!cancelled) setLoading(false);
+    });
+
+    const { data: sub } = supabase.auth.onAuthStateChange((event, next) => {
+      setSession(next);
+      // Token refreshes keep the same user; only reload the profile when the user changes.
+      if (event === 'SIGNED_IN' || event === 'SIGNED_OUT' || event === 'USER_UPDATED') {
+        // Supabase deadlocks if another auth call is awaited inside this callback; defer it.
+        setTimeout(() => loadProfile(next?.user.id), 0);
+      }
+    });
+
+    return () => {
+      cancelled = true;
+      sub.subscription.unsubscribe();
+    };
+  }, [loadProfile]);
+
+  const refreshProfile = useCallback(() => loadProfile(session?.user.id), [loadProfile, session]);
+
+  const switchOrg = useCallback(
+    async (orgId: string) => {
+      const { error } = await supabase.rpc('switch_org', { p_org: orgId });
+      if (error) {
+        console.error('[auth] switch_org failed', error);
+        throw new Error(error.message);
+      }
+      await loadProfile(session?.user.id);
+    },
+    [loadProfile, session],
+  );
+
+  const active = memberships.find((m) => m.org_id === profile?.active_org_id) ?? null;
+
+  const signOut = useCallback(async () => {
+    // 'local': this device only. supabase-js defaults to 'global', which signs the user out everywhere.
+    const { error } = await supabase.auth.signOut({ scope: 'local' });
+    if (error) console.error('[auth] sign out failed', error);
+  }, []);
+
+  return (
+    <AuthContext
+      value={{
+        session,
+        profile,
+        role: active?.role ?? null,
+        org: active?.organization ?? null,
+        memberships,
+        switchOrg,
+        loading,
+        profileError,
+        refreshProfile,
+        signOut,
+      }}>
+      {children}
+    </AuthContext>
+  );
+}

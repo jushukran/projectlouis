@@ -1,0 +1,41 @@
+# OPTIONAL: starts native builds on EAS (on demand only; free plan: 15 iOS + 15 Android builds a month).
+# Needs `eas init` once locally and the EXPO_TOKEN secret. iOS store builds also need the Apple Developer
+# Program; credentials are set up interactively once with `eas credentials` (never in CI logs).
+name: EAS build
+
+on:
+  workflow_dispatch:
+    inputs:
+      platform:
+        type: choice
+        options: [all, android, ios]
+        default: android
+      profile:
+        type: choice
+        options: [preview, production]
+        default: preview
+      submit:
+        description: Submit to the stores after building (production only)
+        type: boolean
+        default: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+      - run: npm ci
+      - name: Build
+        env:
+          PLATFORM: ${{ inputs.platform }}
+          PROFILE: ${{ inputs.profile }}
+          SUBMIT: ${{ inputs.submit && inputs.profile == 'production' && '--auto-submit' || '' }}
+        run: eas build --platform "$PLATFORM" --profile "$PROFILE" --non-interactive --no-wait $SUBMIT

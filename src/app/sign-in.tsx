@@ -1,0 +1,208 @@
+import { useLocalSearchParams } from 'expo-router';
+import { useState } from 'react';
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { ThemedText } from '@/components/themed-text';
+import { BrandMark, Button, ErrorText, Field, Segmented } from '@/components/ui';
+import { Brand, Radius, Spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
+import { endSentence } from '@/lib/format';
+import { supabase } from '@/lib/supabase';
+import type { OrgPublic } from '@/lib/types';
+import { useLoad } from '@/lib/use-load';
+
+type Mode = 'sign-in' | 'sign-up';
+
+export default function SignIn() {
+  const theme = useTheme();
+  const insets = useSafeAreaInsets();
+  // Arriving from a business's public page (/join/<slug>): a new account joins that business (as pending).
+  const params = useLocalSearchParams<{ org?: string; mode?: string; intent?: string }>();
+  // ?intent=business: after sign-up the app goes straight to creating the business.
+  const startingBusiness = params.intent === 'business' && !params.org;
+  const bookingOrg = useLoad(async () => {
+    if (!params.org) return null;
+    const { data, error } = await supabase.rpc('org_public', { p_slug: params.org });
+    if (error) console.error('[sign-in] org_public failed', error);
+    return ((data ?? []) as OrgPublic[])[0] ?? null;
+  }, [params.org]).data;
+  const [mode, setMode] = useState<Mode>(params.mode === 'sign-up' ? 'sign-up' : 'sign-in');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [fullName, setFullName] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  async function submit() {
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    try {
+      if (mode === 'sign-in') {
+        const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+        if (error) setError(error.message);
+      } else {
+        const { data, error } = await supabase.auth.signUp({
+          email: email.trim(),
+          password,
+          options: {
+            data: {
+              full_name: fullName.trim() || null,
+              ...(bookingOrg ? { org_slug: bookingOrg.slug } : {}),
+              ...(startingBusiness ? { intent: 'business' } : {}),
+            },
+          },
+        });
+        if (error) setError(error.message);
+        // With email confirmation on, Supabase returns a user but no session until the link is clicked.
+        else if (!data.session) setNotice('Check your email to confirm your account, then sign in.');
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const canSubmit = email.includes('@') && password.length >= 6;
+
+  return (
+    <KeyboardAvoidingView
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      style={[styles.flex, { backgroundColor: theme.background }]}>
+      <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
+        <View style={[styles.hero, { backgroundColor: Brand.ink, paddingTop: insets.top + Spacing.five }]}>
+          <View style={[styles.bubble, styles.bubbleA]} />
+          <View style={[styles.bubble, styles.bubbleB]} />
+          <View style={styles.brandRow}>
+            <BrandMark size={56} />
+            <View>
+              <Text style={styles.brandName}>{Brand.name}</Text>
+              <Text style={styles.brandTag}>{Brand.tagline.toUpperCase()}</Text>
+            </View>
+          </View>
+          <Text style={styles.heroTitle}>
+            {mode === 'sign-in' ? 'Welcome back' : startingBusiness ? 'Start your business' : 'Create your account'}
+          </Text>
+          <Text style={styles.heroBody}>
+            {bookingOrg
+              ? `Joining ${endSentence(bookingOrg.name)}`
+              : startingBusiness
+                ? 'Create your account, then set up your business in a minute.'
+                : Brand.tagline}
+          </Text>
+        </View>
+
+        <View style={styles.cardWrap}>
+          <View
+            style={[
+              styles.card,
+              { backgroundColor: theme.surface, borderColor: theme.border, boxShadow: `0 8px 24px ${theme.shadow}` },
+            ]}>
+            <Segmented
+              options={[
+                { value: 'sign-in', label: 'Sign in' },
+                { value: 'sign-up', label: 'Create account' },
+              ]}
+              value={mode}
+              onChange={(m) => {
+                setMode(m);
+                setError(null);
+                setNotice(null);
+              }}
+            />
+
+            {mode === 'sign-up' && (
+              <Field label="Full name" value={fullName} onChangeText={setFullName} autoComplete="name" textContentType="name" />
+            )}
+            <Field
+              label="Email"
+              value={email}
+              onChangeText={setEmail}
+              autoCapitalize="none"
+              autoComplete="email"
+              keyboardType="email-address"
+              textContentType="emailAddress"
+            />
+            <Field
+              label="Password"
+              value={password}
+              onChangeText={setPassword}
+              secureTextEntry
+              autoComplete={mode === 'sign-in' ? 'current-password' : 'new-password'}
+              textContentType={mode === 'sign-in' ? 'password' : 'newPassword'}
+              hint={mode === 'sign-up' ? 'At least 6 characters.' : undefined}
+              onSubmitEditing={canSubmit ? submit : undefined}
+            />
+
+            <ErrorText>{error}</ErrorText>
+            {notice ? <ThemedText type="small">{notice}</ThemedText> : null}
+
+            <Button
+              title={mode === 'sign-in' ? 'Sign in' : 'Create account'}
+              icon={mode === 'sign-in' ? 'arrow-right' : undefined}
+              onPress={submit}
+              busy={busy}
+              disabled={!canSubmit}
+            />
+
+            {mode === 'sign-up' && (
+              <ThemedText type="small" themeColor="textSecondary">
+                Invited by a business? Use the email the invite went to and you&apos;re in right away. Otherwise you
+                can start your own business after signing up.
+              </ThemedText>
+            )}
+          </View>
+        </View>
+      </ScrollView>
+    </KeyboardAvoidingView>
+  );
+}
+
+const styles = StyleSheet.create({
+  flex: { flex: 1 },
+  scroll: { flexGrow: 1, paddingBottom: Spacing.five },
+  hero: {
+    overflow: 'hidden',
+    paddingHorizontal: Spacing.four,
+    paddingBottom: 72,
+    gap: Spacing.two,
+    borderBottomLeftRadius: 28,
+    borderBottomRightRadius: 28,
+  },
+  bubble: { position: 'absolute', borderRadius: 999, backgroundColor: 'rgba(143, 179, 255, 0.18)' },
+  bubbleA: { width: 220, height: 220, right: -60, top: -40 },
+  bubbleB: { width: 120, height: 120, right: 90, bottom: -50, backgroundColor: 'rgba(242, 165, 65, 0.12)' },
+  brandRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    marginBottom: Spacing.four,
+    width: '100%',
+    maxWidth: 440,
+    alignSelf: 'center',
+  },
+  brandName: { color: '#FFFFFF', fontSize: 22, fontWeight: 800, letterSpacing: -0.3 },
+  brandTag: { color: Brand.light, fontSize: 12, fontWeight: 800, letterSpacing: 3 },
+  heroTitle: {
+    color: '#FFFFFF',
+    fontSize: 30,
+    lineHeight: 36,
+    fontWeight: 800,
+    letterSpacing: -0.5,
+    width: '100%',
+    maxWidth: 440,
+    alignSelf: 'center',
+  },
+  heroBody: { color: '#C9D3E6', fontSize: 16, lineHeight: 24, width: '100%', maxWidth: 440, alignSelf: 'center' },
+  cardWrap: { marginTop: -48, paddingHorizontal: Spacing.three },
+  card: {
+    padding: Spacing.four,
+    gap: Spacing.three,
+    borderRadius: Radius.lg + 6,
+    borderWidth: StyleSheet.hairlineWidth,
+    width: '100%',
+    maxWidth: 440,
+    alignSelf: 'center',
+  },
+});

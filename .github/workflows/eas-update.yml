@@ -1,0 +1,42 @@
+# OPTIONAL: publishes an over-the-air update (JS/assets only) to installed native builds.
+# Runs on demand, and on push to main once the repository variable EAS_UPDATE_ON_PUSH is "true".
+# Needs: `eas init` + `eas update:configure` run once locally (adds extra.eas.projectId and updates.url to
+# app.json), the EXPO_TOKEN secret (expo.dev → Account settings → Access tokens), and the EXPO_PUBLIC_* vars
+# set as EAS environment variables (`eas env:create`). Native changes (new native modules, app.json plugins,
+# version bump) need a new build instead: runtimeVersion follows the app version.
+name: EAS update
+
+on:
+  workflow_dispatch:
+    inputs:
+      channel:
+        description: Channel (matches an eas.json build profile)
+        type: choice
+        options: [preview, production]
+        default: preview
+      message:
+        description: Update message
+        required: false
+  push:
+    branches: [main]
+
+jobs:
+  update:
+    if: github.event_name == 'workflow_dispatch' || vars.EAS_UPDATE_ON_PUSH == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+      - run: npm ci
+      - name: Publish update
+        env:
+          CHANNEL: ${{ inputs.channel || 'preview' }}
+          MESSAGE: ${{ inputs.message || github.event.head_commit.message || 'Update' }}
+        run: eas update --channel "$CHANNEL" --environment "$CHANNEL" --message "$MESSAGE" --non-interactive
