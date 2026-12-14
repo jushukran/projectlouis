@@ -10,7 +10,7 @@ import '@/global.css';
 import { Platform } from 'react-native';
 
 export const Brand = {
-  name: 'ProjectLouis',
+  name: 'Project Louis',
   tagline: 'Run your business',
   ink: '#1B2A41',
   deep: '#0F1A2B',

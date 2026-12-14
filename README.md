@@ -1,4 +1,4 @@
-# ProjectLouis
+# Project Louis
 
 Expo (React Native: iPhone, Android and web from one codebase) on Supabase (Postgres, Auth, Storage), with
 businesses (organizations), roles, invites and per-business branding built in. Each business sees only its own

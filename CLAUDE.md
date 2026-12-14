@@ -1,6 +1,6 @@
 @AGENTS.md
 
-# ProjectLouis — Project Brief
+# Project Louis — Project Brief
 
 ## What this is
 

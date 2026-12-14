@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "ProjectLouis",
+    "name": "Project Louis",
     "slug": "projectlouis",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -45,7 +45,7 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "ProjectLouis lets you choose a logo for your business from your photo library.",
+          "photosPermission": "Project Louis lets you choose a logo for your business from your photo library.",
           "cameraPermission": false,
           "microphonePermission": false
         }
