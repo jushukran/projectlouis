@@ -1,11 +1,11 @@
 {
   "expo": {
-    "name": "Project Louis",
+    "name": "Embody",
     "slug": "projectlouis",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": "projectlouis",
+    "scheme": "embody",
     "userInterfaceStyle": "automatic",
     "ios": {
       "icon": "./assets/images/icon.png",
@@ -45,7 +45,7 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Project Louis lets you choose a logo for your business from your photo library.",
+          "photosPermission": "Embody lets you choose a logo for your business from your photo library.",
           "cameraPermission": false,
           "microphonePermission": false
         }
