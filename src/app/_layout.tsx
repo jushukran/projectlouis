@@ -76,6 +76,8 @@ function RootNavigator() {
       <Stack.Protected guard={hasAccess}>
         <Stack.Screen name="home" options={{ title: org?.name ?? Brand.name, headerRight: accountHeaderRight }} />
         <Stack.Screen name="client/[id]" options={{ title: 'Client', ...detailScreenOptions }} />
+        <Stack.Screen name="program/[id]" options={{ title: 'Program', ...detailScreenOptions }} />
+        <Stack.Screen name="workout/[id]" options={{ title: 'Workout', ...detailScreenOptions }} />
       </Stack.Protected>
     </Stack>
   );

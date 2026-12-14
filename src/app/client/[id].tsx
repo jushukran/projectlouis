@@ -1,5 +1,6 @@
 import { useLocalSearchParams } from 'expo-router';
 
+import { ClientTraining } from '@/components/client-training';
 import { STATUS_TONE } from '@/components/clients-tab';
 import { IntakeSummary } from '@/components/intake-summary';
 import { ThemedText } from '@/components/themed-text';
@@ -9,7 +10,7 @@ import { supabase } from '@/lib/supabase';
 import type { ClientProfile, OrgPerson } from '@/lib/types';
 import { must, useLoad } from '@/lib/use-load';
 
-/** One client's intake for the team, opened from the Clients tab or by URL (RLS: team of the client's business). */
+/** One client's intake and training for the team, opened from the Clients tab or by URL (RLS: team of the client's business). */
 export default function ClientScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { data, error, loading, reload } = useLoad(async () => {
@@ -47,6 +48,7 @@ export default function ClientScreen() {
       ) : (
         <Empty icon="clipboard-list">They haven&apos;t started their intake yet.</Empty>
       )}
+      <ClientTraining clientId={person.id} />
     </Screen>
   );
 }

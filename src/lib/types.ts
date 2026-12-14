@@ -169,3 +169,124 @@ export type ClientProfile = ClientAnswers & {
 
 /** Expected refusals from RPCs come back as values, not errors. */
 export type RpcResult = { ok: true } | { ok: false; reason: string; field?: string; missing?: string[] };
+
+// ───────────── Programs (supabase/migrations/*_programs.sql) ─────────────
+
+export type Muscle =
+  | 'chest'
+  | 'back'
+  | 'shoulders'
+  | 'biceps'
+  | 'triceps'
+  | 'core'
+  | 'glutes'
+  | 'quads'
+  | 'hamstrings'
+  | 'calves'
+  | 'full_body'
+  | 'cardio';
+export type Equipment =
+  | 'none'
+  | 'dumbbell'
+  | 'barbell'
+  | 'kettlebell'
+  | 'machine'
+  | 'cable'
+  | 'band'
+  | 'bench'
+  | 'pullup_bar'
+  | 'cardio_machine'
+  | 'other';
+export type Measure = 'reps' | 'time';
+export type Effort = 'easy' | 'moderate' | 'hard' | 'max';
+export type RestSeconds = 0 | 30 | 45 | 60 | 90 | 120 | 180 | 240 | 300;
+
+/** exercises: the business's library (team: all; a client: those in their workouts or logs). */
+export type Exercise = {
+  id: string;
+  org_id: string;
+  name: string;
+  muscles: Muscle[];
+  equipment: Equipment[];
+  measure: Measure;
+  cues: string | null;
+  /** https only. */
+  video_url: string | null;
+  archived: boolean;
+  created_at: string;
+};
+
+export type Program = {
+  id: string;
+  org_id: string;
+  name: string;
+  description: string | null;
+  weeks: number | null;
+  archived: boolean;
+  created_at: string;
+};
+
+export type Workout = {
+  id: string;
+  org_id: string;
+  program_id: string;
+  name: string;
+  position: number;
+  notes: string | null;
+  created_at: string;
+};
+
+/** workout_exercises: one exercise in a workout. Exactly one of reps / seconds; reps_max > reps makes a range. */
+export type WorkoutEntry = {
+  id: string;
+  org_id: string;
+  workout_id: string;
+  exercise_id: string;
+  position: number;
+  sets: number;
+  reps: number | null;
+  reps_max: number | null;
+  seconds: number | null;
+  effort: Effort | null;
+  load_kg: number | null;
+  rest_seconds: RestSeconds | null;
+  notes: string | null;
+  created_at: string;
+};
+
+/** program_assignments: written only by assign_program; ended_at null = the client's current program. */
+export type ProgramAssignment = {
+  id: string;
+  org_id: string;
+  program_id: string;
+  user_id: string;
+  started_at: string;
+  ended_at: string | null;
+};
+
+/** workout_sessions: written only by start_workout / finish_workout (server stamps). */
+export type WorkoutSession = {
+  id: string;
+  org_id: string;
+  user_id: string;
+  /** Null once the coach deletes the workout; workout_name keeps what it was called. */
+  workout_id: string | null;
+  workout_name: string;
+  started_at: string;
+  completed_at: string | null;
+};
+
+/** set_logs: written only by log_set. */
+export type SetLog = {
+  id: string;
+  org_id: string;
+  session_id: string;
+  workout_exercise_id: string | null;
+  exercise_id: string;
+  set_no: number;
+  reps: number | null;
+  seconds: number | null;
+  load_kg: number | null;
+  done: boolean;
+  logged_at: string;
+};

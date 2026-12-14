@@ -82,7 +82,8 @@ else
 fi
 
 # Every table in supabase/migrations. Add yours here as you create them.
-TABLES=(profiles organizations org_members org_invites org_subscriptions platform_settings client_profiles)
+TABLES=(profiles organizations org_members org_invites org_subscriptions platform_settings client_profiles
+        exercises programs workouts workout_exercises program_assignments workout_sessions set_logs)
 for t in "${TABLES[@]}"; do
   request GET "/rest/v1/$t?select=*&limit=1"
   if [[ "$STATUS" == 200 && "$BODY" == "[]" ]]; then
@@ -111,6 +112,11 @@ check_rpc() {
 check_rpc create_organization '{"p_name":"x","p_slug":"x","p_timezone":"UTC"}'
 check_rpc create_invite '{"p_email":"x@example.com","p_role":"staff"}'
 check_rpc save_client_profile '{"p_answers":{},"p_submit":false}'
+check_rpc assign_program '{"p_client":"00000000-0000-0000-0000-000000000000","p_program":null}'
+check_rpc start_workout '{"p_workout":"00000000-0000-0000-0000-000000000000"}'
+check_rpc log_set '{"p_session":"00000000-0000-0000-0000-000000000000","p_entry":"00000000-0000-0000-0000-000000000000","p_set_no":1,"p_reps":1,"p_load_kg":null,"p_seconds":null,"p_done":true}'
+check_rpc finish_workout '{"p_session":"00000000-0000-0000-0000-000000000000"}'
+check_rpc seed_exercises '{}'
 check_rpc delete_my_account '{}'
 check_rpc set_org_subscription '{"p_customer":"cus_x","p_subscription":"sub_x","p_status":"active","p_trial_end":null,"p_period_end":null}'
 

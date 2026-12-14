@@ -81,7 +81,78 @@ begin
   perform pg_temp.try(format($q$insert into storage.objects (bucket_id, name) values ('org-assets', %L)$q$, p_org || '/logo.png'));
 end $$;
 
-grant execute on function pg_temp.foreign_rows(), pg_temp.try(text), pg_temp.attack(text, text, text, text) to authenticated;
+-- Programs (exercises → programs → workouts → entries; assignments, sessions, set logs). p holds the victim's ids.
+create function pg_temp.attack_programs(p jsonb) returns void language plpgsql as $$
+begin
+  perform pg_temp.try(format($q$update public.exercises set name = 'pwned' where id = %L$q$, p->>'exercise'));
+  perform pg_temp.try(format($q$delete from public.exercises where id = %L$q$, p->>'exercise'));
+  perform pg_temp.try(format($q$insert into public.exercises (org_id, name) values (%L, 'pwned')$q$, p->>'org_id'));
+  perform pg_temp.try(format($q$update public.programs set name = 'pwned' where id = %L$q$, p->>'program'));
+  perform pg_temp.try(format($q$delete from public.programs where id = %L$q$, p->>'program'));
+  perform pg_temp.try(format($q$insert into public.programs (org_id, name) values (%L, 'pwned')$q$, p->>'org_id'));
+  perform pg_temp.try(format($q$update public.workouts set name = 'pwned' where id = %L$q$, p->>'workout'));
+  perform pg_temp.try(format($q$delete from public.workouts where id = %L$q$, p->>'workout'));
+  perform pg_temp.try(format($q$insert into public.workouts (org_id, program_id, name) values (%L, %L, 'pwned')$q$,
+                             p->>'org_id', p->>'program'));
+  perform pg_temp.try(format($q$update public.workout_exercises set sets = 9 where id = %L$q$, p->>'entry'));
+  perform pg_temp.try(format($q$delete from public.workout_exercises where id = %L$q$, p->>'entry'));
+  perform pg_temp.try(format($q$insert into public.workout_exercises (org_id, workout_id, exercise_id, reps) values (%L, %L, %L, 5)$q$,
+                             p->>'org_id', p->>'workout', p->>'exercise'));
+  perform pg_temp.try(format($q$update public.program_assignments set ended_at = now() where id = %L$q$, p->>'assignment'));
+  perform pg_temp.try(format($q$delete from public.program_assignments where id = %L$q$, p->>'assignment'));
+  perform pg_temp.try(format($q$insert into public.program_assignments (org_id, program_id, user_id) values (%L, %L, %L)$q$,
+                             p->>'org_id', p->>'program', p->>'client'));
+  perform pg_temp.try(format($q$update public.workout_sessions set completed_at = now() where id = %L$q$, p->>'session'));
+  perform pg_temp.try(format($q$delete from public.workout_sessions where id = %L$q$, p->>'session'));
+  perform pg_temp.try(format($q$insert into public.workout_sessions (org_id, user_id, workout_name) values (%L, %L, 'pwned')$q$,
+                             p->>'org_id', p->>'client'));
+  perform pg_temp.try(format($q$update public.set_logs set reps = 99 where session_id = %L$q$, p->>'session'));
+  perform pg_temp.try(format($q$delete from public.set_logs where session_id = %L$q$, p->>'session'));
+  perform pg_temp.try(format($q$insert into public.set_logs (org_id, session_id, exercise_id, set_no) values (%L, %L, %L, 5)$q$,
+                             p->>'org_id', p->>'session', p->>'exercise'));
+  -- RPCs, aimed at the victim's client, program, workout and open session.
+  perform pg_temp.try(format($q$select public.assign_program(%L, %L)$q$, p->>'client', p->>'program'));
+  perform pg_temp.try(format($q$select public.assign_program(%L, null)$q$, p->>'client'));
+  perform pg_temp.try(format($q$select public.start_workout(%L)$q$, p->>'workout'));
+  perform pg_temp.try(format($q$select public.log_set(%L, %L, 1, 99, 99, null, true)$q$, p->>'session', p->>'entry'));
+  perform pg_temp.try(format($q$select public.finish_workout(%L)$q$, p->>'session'));
+end $$;
+
+grant execute on function pg_temp.foreign_rows(), pg_temp.try(text), pg_temp.attack(text, text, text, text),
+  pg_temp.attack_programs(jsonb) to authenticated;
+
+-- Program fixture in each business: the owner builds and assigns, the client logs one set of an open session.
+create temp table prog (org text primary key, ids jsonb);
+grant select, insert on prog to authenticated;
+do $$
+declare
+  o text;
+  v jsonb;
+begin
+  foreach o in array array['a', 'b'] loop
+    perform pg_temp.act_as('owner@' || o || '.test');
+    set local role authenticated;
+    insert into public.exercises (name, muscles) values ('Squat ' || o, '{quads}') returning jsonb_build_object('exercise', id) into v;
+    insert into public.programs (name) values ('Plan ' || o) returning v || jsonb_build_object('program', id) into v;
+    insert into public.workouts (program_id, name) values ((v->>'program')::uuid, 'Day 1') returning v || jsonb_build_object('workout', id) into v;
+    insert into public.workout_exercises (workout_id, exercise_id, reps) values ((v->>'workout')::uuid, (v->>'exercise')::uuid, 8)
+      returning v || jsonb_build_object('entry', id, 'org_id', org_id) into v;
+    v := v || jsonb_build_object('client', (select user_id from public.org_members where role = 'customer'
+                                              and user_id = (select id from public.profiles where email = 'cust@' || o || '.test')));
+    v := v || jsonb_build_object('assignment', public.assign_program((v->>'client')::uuid, (v->>'program')::uuid) ->> 'id');
+    reset role;
+    perform pg_temp.act_as('cust@' || o || '.test');
+    set local role authenticated;
+    v := v || jsonb_build_object('session', public.start_workout((v->>'workout')::uuid) ->> 'session_id');
+    if not (public.log_set((v->>'session')::uuid, (v->>'entry')::uuid, 1, 8, 20, null, true) ->> 'ok')::boolean then
+      raise exception 'FAIL: fixture log_set';
+    end if;
+    insert into prog values (case o when 'a' then 'alpha' else 'beta' end, v);
+    reset role;
+  end loop;
+end $$;
+select pg_temp.check((select count(*) from prog where (select count(*) from jsonb_each_text(ids) where value is not null) = 8) = 2,
+  'fixture: both businesses have an exercise, program, workout, entry, assignment and an open logged session');
 
 -- Victim targets, read as postgres.
 create temp table target (org text primary key, profile text, member text, invite text, org_id text);
@@ -134,6 +205,8 @@ set role authenticated;
 select pg_temp.check((select count(*) from public.client_profiles) = 1
                  and (select user_id from public.client_profiles) = auth.uid(), 'a client sees only their own intake answers');
 select pg_temp.check((select count(*) from public.profiles) = 1, 'a customer sees only their own profile');
+select pg_temp.check((select count(*) from public.programs) = 1 and (select count(*) from public.exercises) = 1
+                 and (select count(*) from public.set_logs) = 1, 'a client sees their own program, its exercise and their log');
 reset role;
 
 select pg_temp.act_as('walkin@b.test');
@@ -141,6 +214,10 @@ set role authenticated;
 select pg_temp.check((select count(*) from public.client_profiles) = 0, 'a pending member sees no intake answers');
 select pg_temp.check(public.save_client_profile('{"goals": ["rehab"]}') ->> 'reason' = 'not_client',
   'a pending member can''t write intake answers');
+select pg_temp.check((select count(*) from public.exercises) + (select count(*) from public.programs)
+                   + (select count(*) from public.workout_sessions) = 0, 'a pending member sees no exercises, programs or logs');
+select pg_temp.check(public.start_workout((select (ids->>'workout')::uuid from prog where org = 'beta')) ->> 'reason' = 'not_client',
+  'a pending member can''t start a workout');
 reset role;
 
 -- One person in two businesses sees only the current one.
@@ -167,6 +244,7 @@ begin
     perform pg_temp.act_as(e);
     set local role authenticated;
     perform pg_temp.attack(t.profile, t.member, t.invite, t.org_id);
+    perform pg_temp.attack_programs((select ids from prog where org = t.org));
     reset role;
   end loop;
   -- Not staff@a.test: they are legitimately staff of beta too.
@@ -175,6 +253,7 @@ begin
     perform pg_temp.act_as(e);
     set local role authenticated;
     perform pg_temp.attack(t.profile, t.member, t.invite, t.org_id);
+    perform pg_temp.attack_programs((select ids from prog where org = t.org));
     reset role;
   end loop;
 end $$;
@@ -189,6 +268,12 @@ select pg_temp.check(not exists (select 1 from storage.objects where bucket_id =
 -- Positive control: the same attack by the victim's own owner does change things (the attack isn't a no-op).
 -- Rolled back, so later test files keep the fixture.
 begin;
+select pg_temp.act_as('cust@a.test');
+set role authenticated;
+select pg_temp.attack_programs((select ids from prog where org = 'alpha'));
+reset role;
+select pg_temp.check((select count(*) from public.set_logs where session_id = (select (ids->>'session')::uuid from prog where org = 'alpha')
+                         and reps = 99) = 1, 'positive control: alpha''s own client can log a set through the same calls');
 select pg_temp.act_as('owner@a.test');
 set role authenticated;
 select pg_temp.attack((select profile from target where org = 'alpha'), (select member from target where org = 'alpha'),
