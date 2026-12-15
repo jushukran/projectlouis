@@ -137,8 +137,34 @@ begin
   perform pg_temp.try($q$select public.seed_cycle_guidance()$q$);
 end $$;
 
+-- Materials & classes (resources, shares, Storage objects, classes, bookings). p holds the victim's ids.
+create function pg_temp.attack_materials(p jsonb) returns void language plpgsql as $$
+begin
+  perform pg_temp.try(format($q$update public.resources set title = 'pwned', audience = 'all' where id = %L$q$, p->>'resource'));
+  perform pg_temp.try(format($q$delete from public.resources where id = %L$q$, p->>'resource'));
+  perform pg_temp.try(format($q$insert into public.resources (org_id, title, kind, url) values (%L, 'pwned', 'link', 'https://x.test')$q$,
+                             p->>'org_id'));
+  perform pg_temp.try(format($q$insert into public.resource_shares (org_id, resource_id, user_id) values (%L, %L, %L)$q$,
+                             p->>'org_id', p->>'resource', p->>'client'));
+  perform pg_temp.try(format($q$delete from public.resource_shares where resource_id = %L$q$, p->>'resource'));
+  perform pg_temp.try(format($q$update public.classes set capacity = 1000 where id = %L$q$, p->>'class'));
+  perform pg_temp.try(format($q$delete from public.classes where id = %L$q$, p->>'class'));
+  perform pg_temp.try(format($q$insert into public.classes (org_id, title, starts_at, duration_min, location, capacity)
+                               values (%L, 'pwned', now() + interval '1 day', 30, 'Gym', 5)$q$, p->>'org_id'));
+  perform pg_temp.try(format($q$delete from public.class_bookings where class_id = %L$q$, p->>'class'));
+  perform pg_temp.try(format($q$insert into public.class_bookings (org_id, class_id, user_id) values (%L, %L, auth.uid())$q$,
+                             p->>'org_id', p->>'class'));
+  perform pg_temp.try(format($q$select public.book_class(%L)$q$, p->>'class'));
+  perform pg_temp.try(format($q$select public.cancel_booking(%L)$q$, p->>'class'));
+  -- Storage: plant a file in the victim's resource folder, overwrite or delete theirs.
+  perform pg_temp.try(format($q$insert into storage.objects (bucket_id, name) values ('resources', %L)$q$,
+                             (p->>'org_id') || '/' || (p->>'resource') || '/planted.pdf'));
+  perform pg_temp.try(format($q$update storage.objects set name = name || '.x' where bucket_id = 'resources' and name = %L$q$, p->>'object'));
+  perform pg_temp.try(format($q$delete from storage.objects where bucket_id = 'resources' and name = %L$q$, p->>'object'));
+end $$;
+
 grant execute on function pg_temp.foreign_rows(), pg_temp.try(text), pg_temp.attack(text, text, text, text),
-  pg_temp.attack_programs(jsonb), pg_temp.attack_cycle(jsonb) to authenticated;
+  pg_temp.attack_programs(jsonb), pg_temp.attack_cycle(jsonb), pg_temp.attack_materials(jsonb) to authenticated;
 
 -- Program fixture in each business: the owner builds and assigns, the client logs one set of an open session.
 create temp table prog (org text primary key, ids jsonb);
@@ -203,6 +229,41 @@ select s, jsonb_build_object('org_id', pg_temp.org(s),
 select pg_temp.check((select count(*) from cyc where (select count(*) from jsonb_each_text(ids) where value is not null) = 5) = 2,
   'fixture: both businesses have a client cycle log, settings and a guidance block');
 
+-- Materials fixture in each business: the owner publishes a file (with its Storage object) and schedules a class;
+-- the client books it.
+create temp table mat (org text primary key, ids jsonb);
+grant select, insert on mat to authenticated;
+do $$
+declare
+  o text;
+  v jsonb;
+  r uuid := gen_random_uuid();
+begin
+  foreach o in array array['a', 'b'] loop
+    r := gen_random_uuid();
+    perform pg_temp.act_as('owner@' || o || '.test');
+    set local role authenticated;
+    insert into public.resources (id, title, kind, file_path, file_name, mime_type, topics, audience)
+    values (r, 'Guide ' || o, 'file', public.current_org() || '/' || r || '/guide.pdf', 'guide.pdf', 'application/pdf', '{nutrition}', 'all')
+    returning jsonb_build_object('resource', id, 'object', file_path, 'org_id', org_id) into v;
+    insert into storage.objects (bucket_id, name) values ('resources', v->>'object');
+    insert into public.classes (title, starts_at, duration_min, online_url, capacity)
+    values ('Webinar ' || o, now() + interval '2 days', 60, 'https://meet.test/' || o, 5)
+    returning v || jsonb_build_object('class', id) into v;
+    reset role;
+    perform pg_temp.act_as('cust@' || o || '.test');
+    set local role authenticated;
+    if not (public.book_class((v->>'class')::uuid) ->> 'ok')::boolean then raise exception 'FAIL: fixture book_class'; end if;
+    v := v || jsonb_build_object('client', auth.uid());
+    insert into mat values (case o when 'a' then 'alpha' else 'beta' end, v);
+    reset role;
+  end loop;
+end $$;
+select pg_temp.check((select count(*) from mat where (select count(*) from jsonb_each_text(ids) where value is not null) = 5) = 2
+                 and (select count(*) from public.class_bookings) = 2 and (select count(*) from storage.objects where bucket_id = 'resources') = 2,
+  'fixture: both businesses have a published file in Storage and a class their client booked');
+create temp table objects_before as select bucket_id, name from storage.objects where bucket_id = 'resources';
+
 -- Victim targets, read as postgres.
 create temp table target (org text primary key, profile text, member text, invite text, org_id text);
 grant select on target to authenticated;
@@ -258,6 +319,14 @@ select pg_temp.check((select count(*) from public.programs) = 1 and (select coun
                  and (select count(*) from public.set_logs) = 1, 'a client sees their own program, its exercise and their log');
 select pg_temp.check((select count(*) from public.cycle_days) = 1 and (select count(*) from public.cycle_settings) = 1
                  and (select count(*) from public.cycle_guidance) = 12, 'a client sees their own cycle log and the business''s guidance');
+select pg_temp.check((select count(*) from public.resources) = 1 and (select count(*) from public.classes) = 1
+                 and (select count(*) from storage.objects where bucket_id = 'resources') = 1
+                 and (select public.booked_count(c) from public.classes c) = 1,
+  'a client sees their business''s file, its Storage object, the class and its booked count');
+select pg_temp.check(public.booked_count(jsonb_populate_record(null::public.classes,
+                       jsonb_build_object('id', (select ids->>'class' from mat where org = 'beta'),
+                                          'org_id', (select ids->>'org_id' from mat where org = 'beta')))) = 0,
+  'booked_count on a forged row of another business counts 0');
 reset role;
 
 select pg_temp.act_as('walkin@b.test');
@@ -274,6 +343,11 @@ select pg_temp.check((select count(*) from public.cycle_days) + (select count(*)
 select pg_temp.check(public.log_cycle_day(current_date, 'light', null, null, null, null) ->> 'reason' = 'not_client'
                  and public.save_cycle_settings('regular', null, true) ->> 'reason' = 'not_client',
   'a pending member can''t log a cycle day or save cycle settings');
+select pg_temp.check((select count(*) from public.resources) + (select count(*) from public.classes)
+                   + (select count(*) from storage.objects where bucket_id = 'resources') = 0,
+  'a pending member sees no resources, files or classes');
+select pg_temp.check(public.book_class((select (ids->>'class')::uuid from mat where org = 'beta')) ->> 'reason' = 'not_client',
+  'a pending member can''t book a class');
 reset role;
 
 -- One person in two businesses sees only the current one.
@@ -302,6 +376,11 @@ begin
     perform pg_temp.attack(t.profile, t.member, t.invite, t.org_id);
     perform pg_temp.attack_programs((select ids from prog where org = t.org));
     perform pg_temp.attack_cycle((select ids from cyc where org = t.org));
+    perform pg_temp.attack_materials((select ids from mat where org = t.org));
+    if exists (select 1 from storage.objects where bucket_id = 'resources'
+                 and split_part(name, '/', 1) is distinct from public.current_org()::text) then
+      raise exception 'FAIL: % sees another business''s resource files', e;
+    end if;
     reset role;
   end loop;
   -- Not staff@a.test: they are legitimately staff of beta too.
@@ -312,6 +391,11 @@ begin
     perform pg_temp.attack(t.profile, t.member, t.invite, t.org_id);
     perform pg_temp.attack_programs((select ids from prog where org = t.org));
     perform pg_temp.attack_cycle((select ids from cyc where org = t.org));
+    perform pg_temp.attack_materials((select ids from mat where org = t.org));
+    if exists (select 1 from storage.objects where bucket_id = 'resources'
+                 and split_part(name, '/', 1) is distinct from public.current_org()::text) then
+      raise exception 'FAIL: % sees another business''s resource files', e;
+    end if;
     reset role;
   end loop;
 end $$;
@@ -322,6 +406,9 @@ select pg_temp.check((select d from before where org = 'beta') = pg_temp.digest(
   'alpha''s owner and customer changed nothing in beta');
 select pg_temp.check(not exists (select 1 from storage.objects where bucket_id = 'org-assets'),
   'nobody uploaded into another business''s logo folder');
+select pg_temp.check((select array_agg(name order by name) from storage.objects where bucket_id = 'resources')
+                   = (select array_agg(name order by name) from objects_before),
+  'nobody planted, renamed or deleted a file in another business''s resource folder');
 
 -- Positive control: the same attack by the victim's own owner does change things (the attack isn't a no-op).
 -- Rolled back, so later test files keep the fixture.
@@ -338,6 +425,13 @@ select pg_temp.attack_cycle((select ids from cyc where org = 'alpha'));
 reset role;
 select pg_temp.check(not exists (select 1 from public.cycle_guidance where id = (select (ids->>'guidance')::uuid from cyc where org = 'alpha')),
   'positive control: alpha''s own owner can edit and delete guidance through the same calls');
+select pg_temp.act_as('owner@a.test');
+set role authenticated;
+select pg_temp.attack_materials((select ids from mat where org = 'alpha'));
+reset role;
+select pg_temp.check(not exists (select 1 from public.resources where id = (select (ids->>'resource')::uuid from mat where org = 'alpha'))
+                 and not exists (select 1 from storage.objects where name = (select ids->>'object' from mat where org = 'alpha')),
+  'positive control: alpha''s own owner can delete the resource and its file through the same calls');
 select pg_temp.act_as('owner@a.test');
 set role authenticated;
 select pg_temp.attack((select profile from target where org = 'alpha'), (select member from target where org = 'alpha'),

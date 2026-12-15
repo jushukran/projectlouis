@@ -359,3 +359,60 @@ export type CycleGuidance = {
   updated_at: string;
   created_at: string;
 };
+
+export type ResourceTopic = 'nutrition' | 'recipes' | 'training' | 'cycle' | 'mindset' | 'webinar';
+export type ResourceAudience = 'draft' | 'all' | 'selected';
+export type ResourceMime = 'application/pdf' | 'image/png' | 'image/jpeg' | 'image/webp';
+
+/** A library item: a private Storage file (`<org_id>/<id>/<file_name>`) or a link. Team writes; clients read published. */
+export type Resource = {
+  id: string;
+  org_id: string;
+  title: string;
+  description: string | null;
+  kind: 'file' | 'link';
+  url: string | null;
+  file_path: string | null;
+  file_name: string | null;
+  mime_type: ResourceMime | null;
+  topics: ResourceTopic[];
+  phase: CyclePhase | null;
+  audience: ResourceAudience;
+  updated_at: string;
+  created_at: string;
+};
+
+/** Who a resource with audience 'selected' is shared with. */
+export type ResourceShare = {
+  id: string;
+  org_id: string;
+  resource_id: string;
+  user_id: string;
+  created_at: string;
+};
+
+/** A class or webinar. starts_at is shown in organizations.timezone. booked_count: computed field (select it by name). */
+export type ClassSession = {
+  id: string;
+  org_id: string;
+  title: string;
+  description: string | null;
+  starts_at: string;
+  duration_min: number;
+  online_url: string | null;
+  location: string | null;
+  capacity: number;
+  canceled_at: string | null;
+  updated_at: string;
+  created_at: string;
+  booked_count?: number;
+};
+
+/** RPC only: book_class / cancel_booking. Clients see their own; the team sees all. */
+export type ClassBooking = {
+  id: string;
+  org_id: string;
+  class_id: string;
+  user_id: string;
+  created_at: string;
+};

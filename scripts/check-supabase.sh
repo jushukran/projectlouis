@@ -84,7 +84,7 @@ fi
 # Every table in supabase/migrations. Add yours here as you create them.
 TABLES=(profiles organizations org_members org_invites org_subscriptions platform_settings client_profiles
         exercises programs workouts workout_exercises program_assignments workout_sessions set_logs
-        cycle_settings cycle_days cycle_guidance)
+        cycle_settings cycle_days cycle_guidance resources resource_shares classes class_bookings)
 for t in "${TABLES[@]}"; do
   request GET "/rest/v1/$t?select=*&limit=1"
   if [[ "$STATUS" == 200 && "$BODY" == "[]" ]]; then
@@ -121,6 +121,8 @@ check_rpc seed_exercises '{}'
 check_rpc save_cycle_settings '{"p_status":"regular","p_reason":null,"p_share":true}'
 check_rpc log_cycle_day '{"p_day":"2026-01-01","p_flow":"light","p_symptoms":[],"p_mucus":null,"p_lh_test":null,"p_bbt_c":null}'
 check_rpc seed_cycle_guidance '{}'
+check_rpc book_class '{"p_class":"00000000-0000-0000-0000-000000000000"}'
+check_rpc cancel_booking '{"p_class":"00000000-0000-0000-0000-000000000000"}'
 check_rpc delete_my_account '{}'
 check_rpc set_org_subscription '{"p_customer":"cus_x","p_subscription":"sub_x","p_status":"active","p_trial_end":null,"p_period_end":null}'
 
