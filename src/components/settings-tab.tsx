@@ -5,7 +5,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { SubscriptionCard } from '@/components/subscription';
 import { ThemedText } from '@/components/themed-text';
-import { Button, Card, ErrorText, Field, Heading, Notice } from '@/components/ui';
+import { Button, Card, ErrorText, Field, Heading, Notice, Segmented } from '@/components/ui';
 import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useAuth } from '@/lib/auth';
@@ -13,6 +13,7 @@ import { isHexColor } from '@/lib/brand';
 import { SLUG } from '@/lib/format';
 import { joinLink, logoUrl, uploadLogo } from '@/lib/org';
 import { supabase } from '@/lib/supabase';
+import type { RpcResult } from '@/lib/types';
 
 /** Owner settings: business name, public link, time zone, brand colours and logo (update_organization). */
 export function SettingsTab() {
@@ -90,8 +91,39 @@ export function SettingsTab() {
 
   const logoSrc = logoUrl(logo);
 
+  async function setOpenSignup(open: boolean) {
+    setBusy('signup');
+    setError(null);
+    const { data, error } = await supabase.rpc('set_open_signup', { p_open: open });
+    setBusy(null);
+    const r = data as RpcResult | null;
+    if (error || !r?.ok) {
+      console.error('[settings] set_open_signup failed', error ?? r);
+      setError(error?.message ?? 'Only the owner can change this.');
+      return;
+    }
+    await refreshProfile();
+  }
+
   return (
     <>
+      <Heading>New sign-ups</Heading>
+      <Card>
+        <ThemedText type="small" themeColor="textSecondary">
+          People who sign up through your link (or the app) either become clients straight away, or wait for you to
+          give them access in the Team tab.
+        </ThemedText>
+        <Segmented
+          options={[
+            { value: 'open', label: 'Join instantly' },
+            { value: 'approve', label: 'I approve each' },
+          ]}
+          value={org.open_signup ? 'open' : 'approve'}
+          onChange={(v) => {
+            if (busy !== 'signup') void setOpenSignup(v === 'open');
+          }}
+        />
+      </Card>
       <Heading>Business</Heading>
       <Card>
         <Field label="Name" value={name} onChangeText={setName} />

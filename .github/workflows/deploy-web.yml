@@ -7,6 +7,7 @@
 #       EXPO_PUBLIC_SUPABASE_URL   the project URL
 #       EXPO_PUBLIC_SUPABASE_KEY   the PUBLISHABLE key (sb_publishable_…); it ships inside the site anyway
 #       EXPO_PUBLIC_SUBSCRIPTIONS  optional: on
+#       EXPO_PUBLIC_HOME_ORG       optional: the one business's link slug (standalone app)
 # The sub-path comes from expo.experiments.baseUrl in app.json; keep it equal to "/<repo name>".
 name: Deploy web app
 
@@ -42,6 +43,7 @@ jobs:
           URL: ${{ vars.EXPO_PUBLIC_SUPABASE_URL }}
           KEY: ${{ vars.EXPO_PUBLIC_SUPABASE_KEY }}
           SUBS: ${{ vars.EXPO_PUBLIC_SUBSCRIPTIONS }}
+          HOME_ORG: ${{ vars.EXPO_PUBLIC_HOME_ORG }}
         run: |
           if [ -z "$URL" ] || [ -z "$KEY" ]; then
             echo "::error::Set the EXPO_PUBLIC_SUPABASE_URL and EXPO_PUBLIC_SUPABASE_KEY repository variables."
@@ -50,7 +52,7 @@ jobs:
           case "$KEY" in
             sb_secret_*) echo "::error::EXPO_PUBLIC_SUPABASE_KEY is a SECRET key. Use the publishable key and rotate the secret one."; exit 1 ;;
           esac
-          printf 'EXPO_PUBLIC_SUPABASE_URL=%s\nEXPO_PUBLIC_SUPABASE_KEY=%s\nEXPO_PUBLIC_SUBSCRIPTIONS=%s\n' "$URL" "$KEY" "${SUBS:-off}" > .env
+          printf 'EXPO_PUBLIC_SUPABASE_URL=%s\nEXPO_PUBLIC_SUPABASE_KEY=%s\nEXPO_PUBLIC_SUBSCRIPTIONS=%s\nEXPO_PUBLIC_HOME_ORG=%s\n' "$URL" "$KEY" "${SUBS:-off}" "$HOME_ORG" > .env
 
       - name: Export web build
         run: npx expo export -p web

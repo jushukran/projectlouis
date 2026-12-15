@@ -33,7 +33,8 @@ business must never read, change or reference another business's rows.
 ## Invariants
 
 - Roles are never self-selected: owner = creator (`create_organization`); staff/customer = an invite for that
-  email; a public link (`join_org`, signup metadata `org_slug`) gives `pending` only.
+  email; a public link (`join_org`, signup metadata `org_slug`) gives `pending`, or `customer` when the owner turned on
+  `organizations.open_signup` (`set_open_signup`); never staff/owner. `EXPO_PUBLIC_HOME_ORG` = standalone build.
 - `guard_profile` is an ALLOWLIST: users change only `full_name`, `phone`, `active_org_id` (to a business they
   belong to). A new profile column is locked until added there on purpose.
 - Every business keeps one active owner (`guard_last_owner`); owners can't change their own role.

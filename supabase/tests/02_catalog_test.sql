@@ -74,7 +74,7 @@ select pg_temp.check(
          'current_org', 'is_org_member', 'my_role', 'is_owner', 'is_team', 'switch_org',
          'guard_profile', 'guard_last_owner', 'handle_new_user', 'org_subscription_trial',
          'org_active', 'set_billing_customer', 'set_org_subscription',
-         'join_member', 'caller_email', 'my_invites', 'accept_invite', 'join_org', 'create_organization',
+         'join_member', 'caller_email', 'link_role', 'my_invites', 'accept_invite', 'join_org', 'create_organization',
          'slug_taken', 'org_public', 'account_has_records', 'delete_my_account')),
   'every security-definer function runs as app_definer unless reviewed');
 
@@ -93,7 +93,7 @@ select pg_temp.check(
   not exists (select 1 from own_functions p
                where has_function_privilege('authenticated', p.oid, 'execute')
                  and (p.prorettype = 'trigger'::regtype
-                      or p.proname in ('join_member', 'caller_email', 'make_tenant_table', 'account_has_records',
+                      or p.proname in ('join_member', 'caller_email', 'link_role', 'make_tenant_table', 'account_has_records',
                                        'cycle_guidance_defaults',
                                        'slug_taken', 'set_billing_customer', 'set_org_subscription'))),
   'internal helpers and trigger functions are not callable from the API');

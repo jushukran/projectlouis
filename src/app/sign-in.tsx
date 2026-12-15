@@ -7,6 +7,7 @@ import { ThemedText } from '@/components/themed-text';
 import { BrandMark, Button, ErrorText, Field, LeopardSpots, Segmented } from '@/components/ui';
 import { Brand, Fonts, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { Features } from '@/lib/features';
 import { endSentence } from '@/lib/format';
 import { supabase } from '@/lib/supabase';
 import type { OrgPublic } from '@/lib/types';
@@ -59,7 +60,11 @@ export default function SignIn() {
           options: {
             data: {
               full_name: fullName.trim() || null,
-              ...(bookingOrg ? { org_slug: bookingOrg.slug } : {}),
+              ...(bookingOrg
+                ? { org_slug: bookingOrg.slug }
+                : Features.homeOrg && !startingBusiness
+                  ? { org_slug: Features.homeOrg }
+                  : {}),
               ...(startingBusiness ? { intent: 'business' } : {}),
             },
           },

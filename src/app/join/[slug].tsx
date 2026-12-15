@@ -14,7 +14,7 @@ import { useLoad } from '@/lib/use-load';
 
 /**
  * Public page of a business (/join/<slug>), readable signed out through org_public(). Joining gives the
- * `pending` role only; the owner decides the real role. Roles are never self-selected.
+ * `pending` role, or `customer` when the business has open sign-up. Roles are never self-selected.
  */
 export default function Join() {
   const { slug } = useLocalSearchParams<{ slug: string }>();

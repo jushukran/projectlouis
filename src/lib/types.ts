@@ -25,6 +25,8 @@ export type Organization = {
   brand_header: string | null;
   /** Object name in the public org-assets bucket: `<org_id>/…`. */
   logo_path: string | null;
+  /** Link sign-ups become clients instead of pending (set_open_signup, owner only). */
+  open_signup: boolean;
   created_by: string | null;
   created_at: string;
 };
