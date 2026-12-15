@@ -1,11 +1,11 @@
 import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
-import { BrandMark, Button, ErrorText, Field, Segmented } from '@/components/ui';
-import { Brand, Radius, Spacing } from '@/constants/theme';
+import { BrandMark, Button, ErrorText, Field, LeopardSpots, Segmented } from '@/components/ui';
+import { Brand, Fonts, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { endSentence } from '@/lib/format';
 import { supabase } from '@/lib/supabase';
@@ -13,6 +13,13 @@ import type { OrgPublic } from '@/lib/types';
 import { useLoad } from '@/lib/use-load';
 
 type Mode = 'sign-in' | 'sign-up';
+
+const FEATURES = [
+  { emoji: '🌸', title: 'Cycle synced', body: 'Know your phase, train with it' },
+  { emoji: '💪', title: 'Your program', body: 'Workouts built for you' },
+  { emoji: '🥗', title: 'Phase foods', body: 'Eat for where you are' },
+  { emoji: '📅', title: 'Live classes', body: 'Book webinars and sessions' },
+] as const;
 
 export default function SignIn() {
   const theme = useTheme();
@@ -28,6 +35,8 @@ export default function SignIn() {
     return ((data ?? []) as OrgPublic[])[0] ?? null;
   }, [params.org]).data;
   const [mode, setMode] = useState<Mode>(params.mode === 'sign-up' ? 'sign-up' : 'sign-in');
+  // First stop for someone who just opened the app; links that name a mode, business or intent skip it.
+  const [intro, setIntro] = useState(!params.mode && !params.org && !params.intent);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [fullName, setFullName] = useState('');
@@ -66,12 +75,66 @@ export default function SignIn() {
 
   const canSubmit = email.includes('@') && password.length >= 6;
 
+  if (intro) {
+    return (
+      <ScrollView
+        style={{ backgroundColor: Brand.ink }}
+        contentContainerStyle={[styles.intro, { paddingTop: insets.top + Spacing.five, paddingBottom: insets.bottom + Spacing.four }]}>
+        <LeopardSpots />
+        <View style={[styles.blob, styles.blobPink]} />
+        <View style={[styles.blob, styles.blobOcean]} />
+        <View style={styles.introInner}>
+          <View style={styles.brandRow}>
+            <BrandMark size={56} />
+            <View>
+              <Text style={styles.brandName}>{Brand.name}</Text>
+              <Text style={styles.brandTag}>{Brand.tagline.toUpperCase()}</Text>
+            </View>
+          </View>
+          <Text style={styles.introTitle}>
+            Strong in <Text style={{ color: Brand.light }}>every</Text> phase.
+          </Text>
+          <Text style={styles.heroBody}>
+            Coaching, workouts and food that move with your cycle, not against it.
+          </Text>
+          <View style={styles.features}>
+            {FEATURES.map((f) => (
+              <View key={f.title} style={styles.feature}>
+                <Text style={styles.featureEmoji}>{f.emoji}</Text>
+                <Text style={styles.featureTitle}>{f.title}</Text>
+                <Text style={styles.featureBody}>{f.body}</Text>
+              </View>
+            ))}
+          </View>
+          <Button
+            title="Get started"
+            icon="sparkles"
+            onPress={() => {
+              setMode('sign-up');
+              setIntro(false);
+            }}
+          />
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => {
+              setMode('sign-in');
+              setIntro(false);
+            }}
+            style={styles.haveAccount}>
+            <Text style={styles.haveAccountText}>I already have an account</Text>
+          </Pressable>
+        </View>
+      </ScrollView>
+    );
+  }
+
   return (
     <KeyboardAvoidingView
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       style={[styles.flex, { backgroundColor: theme.background }]}>
       <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
         <View style={[styles.hero, { backgroundColor: Brand.ink, paddingTop: insets.top + Spacing.five }]}>
+          <LeopardSpots opacity={0.18} />
           <View style={[styles.bubble, styles.bubbleA]} />
           <View style={[styles.bubble, styles.bubbleB]} />
           <View style={styles.brandRow}>
@@ -148,8 +211,7 @@ export default function SignIn() {
 
             {mode === 'sign-up' && (
               <ThemedText type="small" themeColor="textSecondary">
-                Invited by a business? Use the email the invite went to and you&apos;re in right away. Otherwise you
-                can start your own business after signing up.
+                Invited by your coach? Use the email the invite went to and you&apos;re in right away.
               </ThemedText>
             )}
           </View>
@@ -161,6 +223,28 @@ export default function SignIn() {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
+  intro: { flexGrow: 1, overflow: 'hidden', paddingHorizontal: Spacing.four, justifyContent: 'center' },
+  introInner: { width: '100%', maxWidth: 440, alignSelf: 'center', gap: Spacing.three },
+  introTitle: { fontFamily: Fonts.rounded, color: '#FFFFFF', fontSize: 40, lineHeight: 44, fontWeight: 900, letterSpacing: -1 },
+  blob: { position: 'absolute', borderRadius: 999 },
+  blobPink: { width: 260, height: 260, right: -90, top: -60, backgroundColor: 'rgba(166, 30, 94, 0.55)' },
+  blobOcean: { width: 200, height: 200, left: -80, bottom: -40, backgroundColor: 'rgba(28, 92, 128, 0.5)' },
+  features: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginVertical: Spacing.two },
+  feature: {
+    flexBasis: '47%',
+    flexGrow: 1,
+    borderRadius: Radius.lg,
+    padding: 14,
+    gap: 2,
+    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.14)',
+  },
+  featureEmoji: { fontSize: 26, marginBottom: 4 },
+  featureTitle: { fontFamily: Fonts.rounded, color: '#FFFFFF', fontSize: 16, fontWeight: 800 },
+  featureBody: { color: '#C7D3CC', fontSize: 13, lineHeight: 18 },
+  haveAccount: { alignSelf: 'center', padding: Spacing.two },
+  haveAccountText: { color: '#FFFFFF', fontSize: 15, fontWeight: 700, textDecorationLine: 'underline' },
   scroll: { flexGrow: 1, paddingBottom: Spacing.five },
   hero: {
     overflow: 'hidden',
@@ -170,9 +254,9 @@ const styles = StyleSheet.create({
     borderBottomLeftRadius: 28,
     borderBottomRightRadius: 28,
   },
-  bubble: { position: 'absolute', borderRadius: 999, backgroundColor: 'rgba(143, 179, 255, 0.18)' },
+  bubble: { position: 'absolute', borderRadius: 999, backgroundColor: 'rgba(240, 141, 187, 0.22)' },
   bubbleA: { width: 220, height: 220, right: -60, top: -40 },
-  bubbleB: { width: 120, height: 120, right: 90, bottom: -50, backgroundColor: 'rgba(242, 165, 65, 0.12)' },
+  bubbleB: { width: 120, height: 120, right: 90, bottom: -50, backgroundColor: 'rgba(28, 92, 128, 0.35)' },
   brandRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -182,9 +266,10 @@ const styles = StyleSheet.create({
     maxWidth: 440,
     alignSelf: 'center',
   },
-  brandName: { color: '#FFFFFF', fontSize: 22, fontWeight: 800, letterSpacing: -0.3 },
+  brandName: { fontFamily: Fonts.rounded, color: '#FFFFFF', fontSize: 22, fontWeight: 800, letterSpacing: -0.3 },
   brandTag: { color: Brand.light, fontSize: 12, fontWeight: 800, letterSpacing: 3 },
   heroTitle: {
+    fontFamily: Fonts.rounded,
     color: '#FFFFFF',
     fontSize: 30,
     lineHeight: 36,
@@ -194,7 +279,7 @@ const styles = StyleSheet.create({
     maxWidth: 440,
     alignSelf: 'center',
   },
-  heroBody: { color: '#C9D3E6', fontSize: 16, lineHeight: 24, width: '100%', maxWidth: 440, alignSelf: 'center' },
+  heroBody: { color: '#D8E2DC', fontSize: 16, lineHeight: 24, width: '100%', maxWidth: 440, alignSelf: 'center' },
   cardWrap: { marginTop: -48, paddingHorizontal: Spacing.three },
   card: {
     padding: Spacing.four,

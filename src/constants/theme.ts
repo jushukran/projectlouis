@@ -12,7 +12,7 @@ import { Platform } from 'react-native';
 // Her palette ("Amazon": rainforest green, fuchsia, leopard, ocean blue). Contrast-checked to WCAG AA.
 export const Brand = {
   name: 'Embody',
-  tagline: 'Run your business',
+  tagline: 'Train in sync with your cycle',
   ink: '#0E2A22', // forest green: headers, hero
   deep: '#0A1915',
   primary: '#A61E5E', // fuchsia: buttons, selection
@@ -32,11 +32,13 @@ export const Colors = {
     backgroundSelected: '#E2D8C7',
     border: '#E3DACB',
     primary: Brand.primary,
+    primaryDeep: '#6E1240',
     onPrimary: '#FFFFFF',
     tint: Brand.primary,
     tintSoft: '#F6E1EA',
     onTint: '#FFFFFF',
     accent: Brand.accent,
+    accentDeep: '#93683A',
     onAccent: Brand.deep,
     info: Brand.ocean,
     infoSoft: '#DDEBF3',
@@ -60,11 +62,13 @@ export const Colors = {
     backgroundSelected: '#1C3A30',
     border: '#1F3B32',
     primary: '#C02A70',
+    primaryDeep: '#7A1747',
     onPrimary: '#FFFFFF',
     tint: Brand.light,
     tintSoft: '#3A1428',
     onTint: '#2A0716',
     accent: Brand.accent,
+    accentDeep: '#8A6233',
     onAccent: Brand.deep,
     info: '#7CC3E8',
     infoSoft: '#0F2C3A',
@@ -95,6 +99,6 @@ export const Fonts = Platform.select({
 
 export const Spacing = { half: 2, one: 4, two: 8, three: 16, four: 24, five: 32, six: 64 } as const;
 
-export const Radius = { sm: 10, md: 14, lg: 18, pill: 999 } as const;
+export const Radius = { sm: 12, md: 16, lg: 24, pill: 999 } as const;
 
 export const MaxContentWidth = 800;

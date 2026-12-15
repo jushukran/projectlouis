@@ -15,6 +15,15 @@ import type { Organization } from '@/lib/types';
 
 SplashScreen.preventAutoHideAsync();
 
+// Web only: the rounded display font (--font-rounded in global.css). CSS @import is dropped by the bundler.
+if (typeof document !== 'undefined' && !document.getElementById('font-nunito')) {
+  const link = document.createElement('link');
+  link.id = 'font-nunito';
+  link.rel = 'stylesheet';
+  link.href = 'https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&display=swap';
+  document.head.appendChild(link);
+}
+
 function navigationTheme(dark: boolean, org: Organization | null): Theme {
   const base = dark ? DarkTheme : DefaultTheme;
   const c = brandPalette(dark, org);

@@ -15,7 +15,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
-import { Brand, MaxContentWidth, Radius, Spacing } from '@/constants/theme';
+import { Brand, Fonts, MaxContentWidth, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
 export type IconName = ComponentProps<typeof Lucide>['name'];
@@ -88,11 +88,12 @@ type ButtonProps = {
 
 export function Button({ title, onPress, variant = 'primary', icon, disabled, busy }: ButtonProps) {
   const theme = useTheme();
-  const { bg, fg, border } = {
-    primary: { bg: theme.primary, fg: theme.onPrimary, border: theme.primary },
-    accent: { bg: theme.accent, fg: theme.onAccent, border: theme.accent },
-    secondary: { bg: theme.surface, fg: theme.text, border: theme.border },
-    danger: { bg: theme.danger, fg: '#FFFFFF', border: theme.danger },
+  // Candy buttons: a darker bottom edge that presses down.
+  const { bg, fg, border, edge } = {
+    primary: { bg: theme.primary, fg: theme.onPrimary, border: theme.primary, edge: theme.primaryDeep },
+    accent: { bg: theme.accent, fg: theme.onAccent, border: theme.accent, edge: theme.accentDeep },
+    secondary: { bg: theme.surface, fg: theme.text, border: theme.border, edge: theme.backgroundSelected },
+    danger: { bg: theme.danger, fg: '#FFFFFF', border: theme.danger, edge: '#7E241B' },
   }[variant];
   const inactive = disabled || busy;
   return (
@@ -103,7 +104,7 @@ export function Button({ title, onPress, variant = 'primary', icon, disabled, bu
       onPress={onPress}
       style={({ pressed }) => [
         styles.button,
-        { backgroundColor: bg, borderColor: border, opacity: inactive ? 0.5 : pressed ? 0.85 : 1 },
+        { backgroundColor: bg, borderColor: border, borderBottomColor: edge, opacity: inactive ? 0.5 : 1 },
         pressed && !inactive && styles.pressed,
       ]}>
       {busy ? (
@@ -178,12 +179,13 @@ export function Chips<T extends string | number>({
             style={({ pressed }) => [
               styles.chip,
               {
-                backgroundColor: selected ? theme.tintSoft : theme.surface,
-                borderColor: selected ? theme.tint : theme.border,
+                backgroundColor: selected ? theme.primary : theme.surface,
+                borderColor: selected ? theme.primaryDeep : theme.border,
+                borderBottomWidth: selected ? 3 : 1.5,
                 opacity: pressed ? 0.8 : 1,
               },
             ]}>
-            <ThemedText type={selected ? 'smallBold' : 'small'} style={{ color: selected ? theme.tint : theme.text }}>
+            <ThemedText type={selected ? 'smallBold' : 'small'} style={{ color: selected ? theme.onPrimary : theme.text }}>
               {o.label}
             </ThemedText>
           </Pressable>
@@ -217,12 +219,13 @@ export function MultiChips<T extends string>({
             style={({ pressed }) => [
               styles.chip,
               {
-                backgroundColor: selected ? theme.tintSoft : theme.surface,
-                borderColor: selected ? theme.tint : theme.border,
+                backgroundColor: selected ? theme.primary : theme.surface,
+                borderColor: selected ? theme.primaryDeep : theme.border,
+                borderBottomWidth: selected ? 3 : 1.5,
                 opacity: pressed ? 0.8 : 1,
               },
             ]}>
-            <ThemedText type={selected ? 'smallBold' : 'small'} style={{ color: selected ? theme.tint : theme.text }}>
+            <ThemedText type={selected ? 'smallBold' : 'small'} style={{ color: selected ? theme.onPrimary : theme.text }}>
               {o.label}
             </ThemedText>
           </Pressable>
@@ -386,6 +389,38 @@ export function TabBar<T extends string>({
   );
 }
 
+// Rosette positions (% of the box) for the leopard-print decoration: [left, top, size, rotation].
+const SPOTS = [
+  [4, 6, 44, -20], [26, 2, 30, 30], [68, 4, 48, 15], [88, 20, 34, -35], [10, 30, 34, 40], [56, 24, 28, -10],
+  [36, 16, 38, 25], [80, 44, 42, 5], [2, 52, 44, -15], [28, 46, 30, 35], [50, 58, 40, -30], [90, 66, 30, 20],
+  [16, 74, 38, 10], [64, 80, 34, -25], [40, 88, 42, 15], [84, 90, 36, -5],
+] as const;
+
+/** Leopard-print rosettes over a hero background (decorative). */
+export function LeopardSpots({ color = Brand.accent, opacity = 0.22 }: { color?: string; opacity?: number }) {
+  return (
+    <View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity }]}>
+      {SPOTS.map(([left, top, size, rot], i) => (
+        <View
+          key={i}
+          style={{
+            position: 'absolute',
+            left: `${left}%`,
+            top: `${top}%`,
+            width: size,
+            height: size * 0.72,
+            borderRadius: size,
+            borderWidth: size * 0.16,
+            borderColor: color,
+            borderStyle: i % 3 === 0 ? 'dashed' : 'solid',
+            transform: [{ rotate: `${rot}deg` }],
+          }}
+        />
+      ))}
+    </View>
+  );
+}
+
 /** Placeholder app mark: the app's initial on a brand tile. Replace with the real logo (assets/images/icon.png). */
 export function BrandMark({ size = 48 }: { size?: number }) {
   return (
@@ -412,23 +447,24 @@ const styles = StyleSheet.create({
   heading: { fontSize: 12, lineHeight: 16, fontWeight: 700, textTransform: 'uppercase', letterSpacing: 0.8 },
   card: { borderRadius: Radius.lg, borderWidth: StyleSheet.hairlineWidth, padding: Spacing.three, gap: 6 },
   button: {
-    minHeight: 52,
+    minHeight: 54,
     borderRadius: Radius.pill,
     borderWidth: 1.5,
+    borderBottomWidth: 4.5,
     paddingHorizontal: Spacing.three,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: Spacing.two,
   },
-  buttonText: { fontSize: 16, fontWeight: 700, textAlign: 'center', flexShrink: 1 },
-  pressed: { transform: [{ scale: 0.98 }] },
+  buttonText: { fontFamily: Fonts.rounded, fontSize: 17, fontWeight: 800, textAlign: 'center', flexShrink: 1 },
+  pressed: { transform: [{ translateY: 3 }], borderBottomWidth: 1.5, marginBottom: 3 },
   field: { gap: 6 },
   label: { fontSize: 14, lineHeight: 20, fontWeight: 600 },
   input: { minHeight: 50, borderRadius: Radius.md, borderWidth: 1.5, paddingHorizontal: 14, paddingVertical: 12, fontSize: 16 },
   multiline: { minHeight: 96, textAlignVertical: 'top' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
-  chip: { borderRadius: Radius.pill, borderWidth: 1.5, paddingHorizontal: 14, paddingVertical: 7 },
+  chip: { borderRadius: Radius.pill, borderWidth: 1.5, paddingHorizontal: 15, paddingVertical: 8 },
   segmented: { flexDirection: 'row', borderRadius: Radius.pill, padding: 4, gap: 4 },
   segment: { flex: 1, borderRadius: Radius.pill, paddingVertical: 9, alignItems: 'center' },
   badge: {
@@ -465,5 +501,5 @@ const styles = StyleSheet.create({
   tabBadgeText: { color: '#FFFFFF', fontSize: 10, fontWeight: 800 },
   tabLabel: { fontSize: 11, lineHeight: 14 },
   mark: { alignItems: 'center', justifyContent: 'center' },
-  markText: { fontWeight: 800 },
+  markText: { fontFamily: Fonts.rounded, fontWeight: 800 },
 });

@@ -31,12 +31,14 @@ const styles = StyleSheet.create({
     fontWeight: 400,
   },
   title: {
+    fontFamily: Fonts.rounded,
     fontSize: 30,
     lineHeight: 36,
     fontWeight: 800,
     letterSpacing: -0.5,
   },
   subtitle: {
+    fontFamily: Fonts.rounded,
     fontSize: 24,
     lineHeight: 30,
     fontWeight: 800,
