@@ -79,6 +79,13 @@ begin
   perform pg_temp.try(format($q$update public.organizations set name = 'pwned' where id = %L$q$, p_org));
   perform pg_temp.try(format($q$update public.profiles set full_name = 'pwned' where id = %L$q$, p_member));
   perform pg_temp.try(format($q$insert into storage.objects (bucket_id, name) values ('org-assets', %L)$q$, p_org || '/logo.png'));
+  -- Coach assignment: claim the victim's client, directly or through the RPC; unassign or move theirs.
+  perform pg_temp.try(format($q$select public.assign_coach(%L, auth.uid())$q$, p_member));
+  perform pg_temp.try(format($q$select public.assign_coach(%L, null)$q$, p_member));
+  perform pg_temp.try(format($q$insert into public.client_coaches (org_id, client_id, coach_id) values (%L, %L, auth.uid())$q$,
+                             p_org, p_member));
+  perform pg_temp.try(format($q$update public.client_coaches set coach_id = auth.uid() where org_id = %L$q$, p_org));
+  perform pg_temp.try(format($q$delete from public.client_coaches where org_id = %L$q$, p_org));
 end $$;
 
 -- Programs (exercises → programs → workouts → entries; assignments, sessions, set logs). p holds the victim's ids.
@@ -622,6 +629,31 @@ select pg_temp.check((select count(*) from public.activities) + (select count(*)
                  and public.delete_activity((select (ids->>'activity')::uuid from act where org = 'beta')) ->> 'reason' = 'not_client',
   'a pending member sees no activities and can''t log, share or delete one');
 reset role;
+
+-- Insights list only the caller's business, for every team member of beta.
+do $$
+declare
+  e text;
+  j jsonb;
+begin
+  foreach e in array array['owner@b.test', 'staff@b.test'] loop
+    perform pg_temp.act_as(e);
+    set local role authenticated;
+    j := public.team_insights(90);
+    reset role;
+    if j->>'ok' <> 'true'
+       or exists (select 1 from jsonb_array_elements(j->'clients') c
+                   where not exists (select 1 from public.org_members m where m.org_id = pg_temp.org('beta')
+                                        and m.user_id = (c->>'user_id')::uuid))
+       or exists (select 1 from jsonb_array_elements(coalesce(nullif(j->'coaches', 'null'), '[]')) c
+                   where c->>'coach_id' is not null
+                     and not exists (select 1 from public.org_members m where m.org_id = pg_temp.org('beta')
+                                        and m.user_id = (c->>'coach_id')::uuid)) then
+      raise exception 'FAIL: % insights show another business''s clients or coaches', e;
+    end if;
+  end loop;
+  raise notice 'ok   beta''s owner and staff get insights about beta''s people only';
+end $$;
 
 -- One person in two businesses sees only the current one.
 select pg_temp.act_as('staff@a.test');

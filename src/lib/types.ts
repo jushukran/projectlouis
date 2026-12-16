@@ -653,3 +653,73 @@ export type HealthDay = {
   sleep_min: number | null;
   updated_at: string;
 };
+
+// ───────────────────────── Coach assignment + Insights ─────────────────────────
+
+/** One coach (owner or staff) per client; written only by the owner through assign_coach. */
+export type ClientCoach = {
+  id: string;
+  org_id: string;
+  client_id: string;
+  coach_id: string;
+  assigned_by: string | null;
+  created_at: string;
+};
+
+export type InsightsDays = 7 | 30 | 90;
+export type InsightsWeek = { week_start: string; assigned: number; completed: number };
+
+/** team_insights(p_days): scoped to the clients the caller sees (owner all, staff assigned). */
+export type InsightsClient = {
+  user_id: string;
+  name: string;
+  coach_id: string | null;
+  joined_at: string;
+  onboarded: boolean;
+  premium: boolean;
+  last_active: string | null;
+  at_risk: boolean;
+  active: boolean;
+  streak: number;
+  in_challenge: boolean;
+  done: number;
+  planned: number;
+  weeks: InsightsWeek[];
+};
+
+export type InsightsCoach = {
+  coach_id: string | null;
+  name: string;
+  role: MemberRole | null;
+  clients: number;
+  active: number;
+  at_risk: number;
+  done: number;
+  planned: number;
+};
+
+export type Insights = {
+  ok: true;
+  days: InsightsDays;
+  since: string;
+  today: string;
+  paywall: boolean;
+  totals: {
+    clients: number;
+    active: number;
+    new_this_month: number;
+    onboarded: number;
+    at_risk: number;
+    premium: number;
+    in_challenge: number;
+    with_streak: number;
+    workouts_done: number;
+    workouts_planned: number;
+    challenges: number;
+  };
+  classes: { classes: number; capacity: number; booked: number };
+  weeks: InsightsWeek[];
+  clients: InsightsClient[];
+  /** Owner only (null for staff); coach_id null = unassigned. */
+  coaches: InsightsCoach[] | null;
+};

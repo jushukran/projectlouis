@@ -4,6 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import { ClientsTab } from '@/components/clients-tab';
 import { CycleTab } from '@/components/cycle-tab';
 import { GuidanceTab } from '@/components/guidance-tab';
+import { InsightsTab } from '@/components/insights-tab';
 import { LibraryTab } from '@/components/library-tab';
 import { MeTab } from '@/components/me-tab';
 import { ProgramsTab } from '@/components/programs-tab';
@@ -16,10 +17,11 @@ import { Screen, TabBar, type TabItem } from '@/components/ui';
 import { useTheme } from '@/hooks/use-theme';
 import { useAuth } from '@/lib/auth';
 
-type Tab = 'clients' | 'programs' | 'guidance' | 'library' | 'train' | 'cycle' | 'progress' | 'me' | 'team' | 'settings';
+type Tab = 'clients' | 'insights' | 'programs' | 'guidance' | 'library' | 'train' | 'cycle' | 'progress' | 'me' | 'team' | 'settings';
 
 const TEAM_TABS: readonly TabItem<Tab>[] = [
   { value: 'clients', label: 'Clients', icon: 'users' },
+  { value: 'insights', label: 'Insights', icon: 'chart-column' },
   { value: 'programs', label: 'Programs', icon: 'dumbbell' },
   { value: 'guidance', label: 'Cycle', icon: 'flower-2' },
   { value: 'library', label: 'Library', icon: 'library' },
@@ -50,6 +52,8 @@ export default function Home() {
           <SubscriptionBanner />
           {tab === 'clients' ? (
             <ClientsTab />
+          ) : tab === 'insights' ? (
+            <InsightsTab />
           ) : tab === 'programs' ? (
             <ProgramsTab />
           ) : tab === 'guidance' ? (

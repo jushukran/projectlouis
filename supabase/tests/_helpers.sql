@@ -53,4 +53,35 @@ $$;
 grant execute on function pg_temp.check(boolean, text), pg_temp.expect_error(text, text), pg_temp.act_as(text),
   pg_temp.uid(text), pg_temp.org(text) to authenticated;
 
+-- Fixture: staff see only their assigned clients (20261224000000). Files written before that expect a business's
+-- staff to see its clients, so every client (existing, and new through the trigger) goes to that business's
+-- staff member, staff@a.test first (staff in both alpha and beta). 16_coach_assignment_test.sql disables
+-- the trigger and sets up its own assignments. Kept out of `public` so the catalog checks don't see it.
+do $$
+begin
+  if to_regclass('public.client_coaches') is null then return; end if;
+  create schema if not exists test_fixture;
+  grant usage on schema test_fixture to public;
+  create or replace function test_fixture.assign_to_staff() returns trigger
+  language plpgsql security definer set search_path = public as $f$
+  begin
+    if new.role = 'customer' then
+      insert into public.client_coaches (org_id, client_id, coach_id)
+      select new.org_id, new.user_id, x.user_id from public.org_members x join public.profiles p on p.id = x.user_id
+       where x.org_id = new.org_id and x.role = 'staff' order by p.email = 'staff@a.test' desc, p.created_at, x.user_id limit 1
+      on conflict (org_id, client_id) do nothing;
+    end if;
+    return null;
+  end $f$;
+  drop trigger if exists test_assign_to_staff on public.org_members;
+  create trigger test_assign_to_staff after insert or update of role on public.org_members
+    for each row execute function test_fixture.assign_to_staff();
+  insert into public.client_coaches (org_id, client_id, coach_id)
+  select m.org_id, m.user_id, s.user_id from public.org_members m
+    cross join lateral (select x.user_id from public.org_members x join public.profiles p on p.id = x.user_id
+                         where x.org_id = m.org_id and x.role = 'staff' order by p.email = 'staff@a.test' desc, p.created_at, x.user_id limit 1) s
+   where m.role = 'customer'
+  on conflict (org_id, client_id) do update set coach_id = excluded.coach_id;
+end $$;
+
 set client_min_messages = notice;
