@@ -3,6 +3,9 @@
  * a business's own colours are laid over these after sign-in (src/lib/brand.ts, contrast-checked).
  * `primary` fills buttons (onPrimary text on it); `tint` is accent text/icons on the page background, so in dark
  * mode it is lighter than `primary`. The `*Soft` colours are badge/notice backgrounds.
+ * `glass*` are translucent fills over the static background blobs (Screen): `glass` cards/chips, `glassStrong` inputs
+ * and the tab bar (opaque enough to read without blur, so Android and low-end devices need none), `glassEdge` the
+ * light rim, `glassHighlight` the inner top highlight.
  */
 
 import '@/global.css';
@@ -51,6 +54,12 @@ export const Colors = {
     warning: '#9A5A00',
     warningSoft: '#FCEFD6',
     shadow: 'rgba(14, 42, 34, 0.08)',
+    glass: 'rgba(255, 255, 255, 0.62)',
+    glassPressed: 'rgba(255, 255, 255, 0.42)',
+    glassStrong: 'rgba(255, 251, 246, 0.86)',
+    glassEdge: 'rgba(255, 255, 255, 0.85)',
+    glassHighlight: 'rgba(255, 255, 255, 0.9)',
+    glassTrack: 'rgba(237, 229, 216, 0.6)',
   },
   dark: {
     text: '#ECE6DA',
@@ -81,6 +90,12 @@ export const Colors = {
     warning: '#FFB84D',
     warningSoft: '#3A2A0C',
     shadow: 'rgba(0, 0, 0, 0)',
+    glass: 'rgba(20, 46, 38, 0.58)',
+    glassPressed: 'rgba(29, 58, 49, 0.7)',
+    glassStrong: 'rgba(14, 33, 27, 0.88)',
+    glassEdge: 'rgba(255, 255, 255, 0.10)',
+    glassHighlight: 'rgba(255, 255, 255, 0.08)',
+    glassTrack: 'rgba(21, 46, 38, 0.6)',
   },
 } as const;
 

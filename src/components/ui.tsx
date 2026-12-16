@@ -1,7 +1,10 @@
 import { Lucide } from '@react-native-vector-icons/lucide';
 import { useEffect, useRef, useState, type ComponentProps, type PropsWithChildren, type ReactNode } from 'react';
+import { BlurView } from 'expo-blur';
 import {
+  AccessibilityInfo,
   ActivityIndicator,
+  Platform,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -28,6 +31,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
 import { Brand, Fonts, MaxContentWidth, Radius, Spacing } from '@/constants/theme';
+import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useTheme } from '@/hooks/use-theme';
 
 export type IconName = ComponentProps<typeof Lucide>['name'];
@@ -64,28 +68,29 @@ function usePress(to = 0.97) {
   };
 }
 
-/** Behind every screen: a soft brand glow and faint, slowly drifting leopard rosettes (decorative). */
+/**
+ * Behind every screen (decorative): soft brand blobs and faint leopard rosettes. Static on purpose: it sits outside
+ * the ScrollView, so scrolling never repaints it, and the glass cards above show it through their translucent fill
+ * (no live blur in lists). Rasterised once on native.
+ */
 function Aura() {
   const theme = useTheme();
-  const reduce = useReducedMotion();
-  const drift = useSharedValue(0);
-  useEffect(() => {
-    if (!reduce) drift.set(withRepeat(withTiming(1, { duration: 24000, easing: Easing.inOut(Easing.sin) }), -1, true));
-  }, [reduce, drift]);
-  const style = useAnimatedStyle(() => ({ transform: [{ translateY: drift.get() * -18 }, { rotate: `${drift.get() * 2}deg` }] }));
   return (
-    <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+    <View pointerEvents="none" style={StyleSheet.absoluteFill} shouldRasterizeIOS renderToHardwareTextureAndroid>
       <View
         style={[
           StyleSheet.absoluteFill,
           {
-            backgroundImage: `radial-gradient(circle at 0% 0%, ${theme.primary}1F 0%, transparent 55%), radial-gradient(circle at 100% 100%, ${theme.accent}24 0%, transparent 60%)`,
+            backgroundImage: [
+              `radial-gradient(circle at 0% 0%, ${theme.primary}2E 0%, transparent 48%)`,
+              `radial-gradient(circle at 100% 32%, ${theme.info}24 0%, transparent 42%)`,
+              `radial-gradient(circle at 8% 78%, ${theme.accent}2E 0%, transparent 46%)`,
+              `radial-gradient(circle at 92% 104%, ${theme.tint}29 0%, transparent 44%)`,
+            ].join(', '),
           },
         ]}
       />
-      <Animated.View style={[StyleSheet.absoluteFill, style]}>
-        <LeopardSpots color={theme.accent} opacity={0.06} />
-      </Animated.View>
+      <LeopardSpots color={theme.accent} opacity={0.05} />
     </View>
   );
 }
@@ -94,14 +99,16 @@ export function Screen({
   children,
   refreshing,
   onRefresh,
-}: PropsWithChildren<{ refreshing?: boolean; onRefresh?: () => void }>) {
+  tabBar,
+}: PropsWithChildren<{ refreshing?: boolean; onRefresh?: () => void; tabBar?: boolean }>) {
   const theme = useTheme();
+  const insets = useSafeAreaInsets();
   return (
     <View style={[styles.flex, { backgroundColor: theme.background }]}>
       <Aura />
       <ScrollView
       style={styles.flex}
-      contentContainerStyle={styles.screen}
+      contentContainerStyle={[styles.screen, tabBar && { paddingBottom: TAB_BAR_HEIGHT + Math.max(insets.bottom, Spacing.two) + Spacing.three }]}
       contentInsetAdjustmentBehavior="automatic"
       keyboardShouldPersistTaps="handled"
       refreshControl={
@@ -132,11 +139,11 @@ export function Card({ children, onPress, style }: PropsWithChildren<{ onPress?:
   const body = [
     styles.card,
     {
-      backgroundColor: press.pressed ? theme.backgroundElement : theme.surface,
-      borderColor: theme.border,
-      boxShadow: `0 1px 2px ${theme.shadow}, 0 6px 16px ${theme.shadow}`,
-      // A faint top sheen so cards read as raised paper, not flat boxes.
-      backgroundImage: `linear-gradient(180deg, ${theme.raised}66 0%, transparent 38%)`,
+      backgroundColor: press.pressed ? theme.glassPressed : theme.glass,
+      borderColor: theme.glassEdge,
+      boxShadow: `inset 0 1px 0 ${theme.glassHighlight}, 0 1px 2px ${theme.shadow}, 0 8px 24px ${theme.shadow}`,
+      // Frosted sheen: light from the top-left, fading out, so the card reads as glass over the blobs.
+      backgroundImage: GLASS_SHEEN,
     },
     style,
   ];
@@ -169,7 +176,7 @@ export function Button({ title, onPress, variant = 'primary', icon, disabled, bu
   const { bg, fg, border, edge } = {
     primary: { bg: theme.primary, fg: theme.onPrimary, border: theme.primary, edge: theme.primaryDeep },
     accent: { bg: theme.accent, fg: theme.onAccent, border: theme.accent, edge: theme.accentDeep },
-    secondary: { bg: theme.surface, fg: theme.text, border: theme.border, edge: theme.backgroundSelected },
+    secondary: { bg: theme.glassStrong, fg: theme.text, border: theme.glassEdge, edge: theme.backgroundSelected },
     danger: { bg: theme.danger, fg: '#FFFFFF', border: theme.danger, edge: '#7E241B' },
   }[variant];
   const inactive = disabled || busy;
@@ -221,7 +228,7 @@ export function Field({ label, hint, ...input }: TextInputProps & { label: strin
           styles.input,
           {
             color: theme.text,
-            backgroundColor: theme.surface,
+            backgroundColor: theme.glassStrong,
             borderColor: focused ? theme.tint : theme.border,
           },
           input.multiline && styles.multiline,
@@ -257,8 +264,8 @@ function Chip({ label, selected, role, onPress }: { label: string; selected: boo
         style={[
           styles.chip,
           {
-            backgroundColor: selected ? theme.primary : theme.surface,
-            borderColor: selected ? theme.primaryDeep : theme.border,
+            backgroundColor: selected ? theme.primary : theme.glass,
+            borderColor: selected ? theme.primaryDeep : theme.glassEdge,
             borderBottomWidth: selected ? 3 : 1.5,
           },
           selected && styles.gloss,
@@ -339,7 +346,7 @@ export function Segmented<T extends string>({
   const pill = useAnimatedStyle(() => ({ transform: [{ translateX: x.get() }] }));
   return (
     <View
-      style={[styles.segmented, { backgroundColor: theme.backgroundElement }]}
+      style={[styles.segmented, { backgroundColor: theme.glassTrack, borderColor: theme.glassEdge }]}
       onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
       {segW ? (
         <Animated.View
@@ -365,6 +372,9 @@ export function Segmented<T extends string>({
     </View>
   );
 }
+
+// Tab bar content height above the safe-area padding (paddingTop 6 + icon 30 + gap 2 + label 14 + padding 4).
+const TAB_BAR_HEIGHT = 56;
 
 const SEG_PAD = 4;
 const SEG_GAP = 4;
@@ -461,16 +471,51 @@ export function TabBar<T extends string>({
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   return (
-    <View
-      style={[
-        styles.tabBar,
-        { backgroundColor: theme.surface, borderTopColor: theme.border, paddingBottom: Math.max(insets.bottom, Spacing.two) },
-      ]}>
+    <Glass style={[styles.tabBar, { borderTopColor: theme.glassEdge, paddingBottom: Math.max(insets.bottom, Spacing.two) }]}>
       <View style={styles.tabBarInner}>
         {items.map((item) => (
           <TabButton key={item.value} item={item} selected={item.value === value} onPress={() => onChange(item.value)} />
         ))}
       </View>
+    </Glass>
+  );
+}
+
+const GLASS_SHEEN = 'linear-gradient(160deg, rgba(255,255,255,0.28) 0%, rgba(255,255,255,0) 42%)';
+
+/** iOS "Reduce Transparency": glass falls back to the opaque surface colour. */
+function useReduceTransparency() {
+  const [reduce, setReduce] = useState(false);
+  useEffect(() => {
+    if (Platform.OS !== 'ios') return;
+    AccessibilityInfo.isReduceTransparencyEnabled()
+      .then(setReduce)
+      .catch((e) => console.warn('isReduceTransparencyEnabled', e));
+    const sub = AccessibilityInfo.addEventListener('reduceTransparencyChanged', setReduce);
+    return () => sub.remove();
+  }, []);
+  return reduce;
+}
+
+/**
+ * A frosted panel for SMALL, FIXED surfaces (tab bar, a floating header): never for list items or anything that
+ * scrolls, where a live blur costs frames. iOS: native blur under the translucent fill; web: backdrop-filter;
+ * Android (blur off by default in expo-blur) and Reduce Transparency: the fill alone, opaque enough to read.
+ */
+export function Glass({ style, children }: PropsWithChildren<{ style?: ComponentProps<typeof View>['style'] }>) {
+  const theme = useTheme();
+  const dark = useColorScheme() === 'dark';
+  const reduce = useReduceTransparency();
+  const fill = { backgroundColor: reduce ? theme.surface : theme.glassStrong };
+  if (Platform.OS === 'web') {
+    return <View style={[fill, { backdropFilter: 'blur(18px) saturate(160%)' }, style]}>{children}</View>;
+  }
+  if (Platform.OS !== 'ios' || reduce) return <View style={[fill, style]}>{children}</View>;
+  return (
+    <View style={[{ overflow: 'hidden' }, style]}>
+      <BlurView intensity={40} tint={dark ? 'dark' : 'light'} style={StyleSheet.absoluteFill} />
+      <View style={[StyleSheet.absoluteFill, { backgroundColor: dark ? 'rgba(14,33,27,0.55)' : 'rgba(255,251,246,0.5)' }]} />
+      {children}
     </View>
   );
 }
@@ -586,7 +631,7 @@ const styles = StyleSheet.create({
   multiline: { minHeight: 96, textAlignVertical: 'top' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
   chip: { borderRadius: Radius.pill, borderWidth: 1.5, paddingHorizontal: 15, paddingVertical: 8 },
-  segmented: { flexDirection: 'row', borderRadius: Radius.pill, padding: SEG_PAD, gap: SEG_GAP },
+  segmented: { flexDirection: 'row', borderRadius: Radius.pill, borderWidth: StyleSheet.hairlineWidth, padding: SEG_PAD, gap: SEG_GAP },
   segmentPill: { position: 'absolute', top: SEG_PAD, bottom: SEG_PAD, left: SEG_PAD, borderRadius: Radius.pill },
   segment: { flex: 1, borderRadius: Radius.pill, paddingVertical: 9, alignItems: 'center' },
   badge: {
@@ -604,7 +649,7 @@ const styles = StyleSheet.create({
   empty: { alignItems: 'center', gap: 12, paddingVertical: Spacing.five, paddingHorizontal: Spacing.four },
   emptyIcon: { width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center' },
   loading: { paddingVertical: Spacing.five },
-  tabBar: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 6 },
+  tabBar: { position: 'absolute', left: 0, right: 0, bottom: 0, borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 6 },
   tabBarInner: { flexDirection: 'row', width: '100%', maxWidth: MaxContentWidth, alignSelf: 'center' },
   tab: { flex: 1, alignItems: 'center', gap: 2, paddingVertical: 2 },
   tabIcon: { width: 56, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },

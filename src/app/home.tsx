@@ -46,7 +46,7 @@ export default function Home() {
     <View style={[styles.flex, { backgroundColor: theme.background }]}>
       <View style={styles.flex}>
         {/* key: a business switch remounts every tab, so no state leaks from the previous business. */}
-        <Screen key={`${org?.id}-${tab}`}>
+        <Screen key={`${org?.id}-${tab}`} tabBar>
           <SubscriptionBanner />
           {tab === 'clients' ? (
             <ClientsTab />
