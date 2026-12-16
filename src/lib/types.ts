@@ -601,7 +601,8 @@ export type LockedItem = {
 // ───────────────────────── Activity tracking (phase 7) ─────────────────────────
 
 export type ActivityType = 'run' | 'walk' | 'hike' | 'ride' | 'swim' | 'yoga' | 'strength' | 'other';
-export type ActivitySource = 'manual' | 'gps';
+export type ActivitySource = 'manual' | 'gps' | HealthSource;
+export type HealthSource = 'apple_health' | 'health_connect';
 
 /** One session of a client (log_activity / delete_activity only). started_at is the device's, validated by the server. */
 export type Activity = {
@@ -614,6 +615,8 @@ export type Activity = {
   duration_s: number;
   distance_m: number | null;
   note: string | null;
+  /** The device's sample id of an imported workout (apple_health / health_connect only; unique per client + source). */
+  external_id: string | null;
   created_at: string;
 };
 
@@ -625,11 +628,28 @@ export type ActivityRoute = {
   polyline: string;
 };
 
-/** set_activity_sharing only. No row = routes not shared. */
+/** set_activity_sharing / set_health_sharing only. No row = routes not shared, health days shared. */
 export type ActivitySettings = {
   id: string;
   org_id: string;
   user_id: string;
   share_routes: boolean;
+  share_health: boolean;
+  updated_at: string;
+};
+
+// ───────────────────────── Wearables (phase 8) ─────────────────────────
+
+/** One local day from Apple Health / Health Connect (import_health / clear_health_days only). HRV is SDNN on Apple, RMSSD on Android. */
+export type HealthDay = {
+  id: string;
+  org_id: string;
+  user_id: string;
+  source: HealthSource;
+  day: string;
+  steps: number | null;
+  resting_hr: number | null;
+  hrv_ms: number | null;
+  sleep_min: number | null;
   updated_at: string;
 };

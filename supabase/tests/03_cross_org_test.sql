@@ -244,6 +244,11 @@ begin
   perform pg_temp.try(format($q$delete from public.activity_settings where id = %L$q$, p->>'settings'));
   perform pg_temp.try(format($q$select public.delete_activity(%L)$q$, p->>'activity'));
   perform pg_temp.try(format($q$delete from public.activities where id = %L$q$, p->>'activity'));
+  perform pg_temp.try(format($q$insert into public.health_days (org_id, user_id, source, day, steps)
+                                values (%L, %L, 'apple_health', current_date - 3, 1)$q$, p->>'org_id', p->>'client'));
+  perform pg_temp.try(format($q$update public.health_days set steps = 1 where id = %L$q$, p->>'health_day'));
+  perform pg_temp.try(format($q$update public.activity_settings set share_health = false where id = %L$q$, p->>'settings'));
+  perform pg_temp.try(format($q$delete from public.health_days where id = %L$q$, p->>'health_day'));
 end $$;
 
 grant execute on function pg_temp.foreign_rows(), pg_temp.try(text), pg_temp.attack(text, text, text, text),
@@ -445,7 +450,8 @@ end $$;
 select pg_temp.check((select count(*) from frm where (select count(*) from jsonb_each_text(ids) where value is not null) = 3) = 2,
   'fixture: both businesses have the paywall on and a comped client');
 
--- Activity fixture in each business: the client records a GPS run with its route and shares routes.
+-- Activity fixture in each business: the client records a GPS run with its route and shares routes, then imports
+-- a watch workout and a health day.
 create temp table act (org text primary key, ids jsonb);
 grant select, insert on act to authenticated;
 do $$
@@ -460,16 +466,24 @@ begin
     if not ((r ->> 'ok')::boolean and (public.set_activity_sharing(true) ->> 'ok')::boolean) then
       raise exception 'FAIL: fixture activity %', r;
     end if;
+    r := public.import_health('apple_health',
+           jsonb_build_array(jsonb_build_object('id', 'W-' || o, 'type', 'walk', 'started_at', now() - interval '3 hours',
+                                                'duration_s', 1200, 'distance_m', 1500)),
+           jsonb_build_array(jsonb_build_object('day', current_date, 'steps', 8000, 'resting_hr', 60)));
+    if not ((r ->> 'workouts')::int = 1 and (r ->> 'days')::int = 1) then
+      raise exception 'FAIL: fixture health import %', r;
+    end if;
     insert into act select case o when 'a' then 'alpha' else 'beta' end,
                            jsonb_build_object('activity', a.id, 'client', a.user_id, 'org_id', a.org_id,
                                               'route', (select id from public.activity_routes),
-                                              'settings', (select id from public.activity_settings))
-      from public.activities a;
+                                              'settings', (select id from public.activity_settings),
+                                              'health_day', (select id from public.health_days))
+      from public.activities a where a.source = 'gps';
     reset role;
   end loop;
 end $$;
-select pg_temp.check((select count(*) from act where (select count(*) from jsonb_each_text(ids) where value is not null) = 5) = 2,
-  'fixture: both businesses have a client''s GPS activity with a shared route');
+select pg_temp.check((select count(*) from act where (select count(*) from jsonb_each_text(ids) where value is not null) = 6) = 2,
+  'fixture: both businesses have a client''s GPS activity with a shared route, a watch workout and a health day');
 
 -- Victim targets, read as postgres.
 create temp table target (org text primary key, profile text, member text, invite text, org_id text);
@@ -545,16 +559,18 @@ select pg_temp.check((select count(*) from public.challenges) = 1 and (select co
   'a client sees their challenge and its leaderboard, and no leaderboard of another business''s challenge');
 select pg_temp.check((select count(*) from public.client_entitlements) = 1 and (public.my_access() ->> 'library')::boolean,
   'a comped client sees their own entitlement and has access in their business');
-select pg_temp.check((select count(*) from public.activities) = 1 and (select count(*) from public.activity_routes) = 1
-                 and (select count(*) from public.activity_settings) = 1
+select pg_temp.check((select count(*) from public.activities) = 2 and (select count(*) from public.activity_routes) = 1
+                 and (select count(*) from public.activity_settings) = 1 and (select count(*) from public.health_days) = 1
                  and public.delete_activity((select (ids->>'activity')::uuid from act where org = 'beta')) ->> 'reason' = 'not_found',
   'a client sees their own activity, route and setting, and can''t delete another business''s activity');
 reset role;
 select pg_temp.act_as('owner@a.test');
 set role authenticated;
-select pg_temp.check((select count(*) from public.activities) = 1 and (select count(*) from public.activity_routes) = 1
-                 and not exists (select 1 from public.activities where id = (select (ids->>'activity')::uuid from act where org = 'beta')),
-  'an owner sees their own client''s activity and shared route, none of another business');
+select pg_temp.check((select count(*) from public.activities) = 2 and (select count(*) from public.activity_routes) = 1
+                 and (select count(*) from public.health_days) = 1
+                 and not exists (select 1 from public.activities where id = (select (ids->>'activity')::uuid from act where org = 'beta'))
+                 and not exists (select 1 from public.health_days where id = (select (ids->>'health_day')::uuid from act where org = 'beta')),
+  'an owner sees their own client''s activities, shared route and health day, none of another business');
 select pg_temp.check(not exists (select 1 from public.challenge_leaderboard((select (ids->>'challenge')::uuid from chal where org = 'beta'))),
   'an owner reads no leaderboard of another business''s challenge');
 reset role;
@@ -597,7 +613,10 @@ select pg_temp.check((select count(*) from public.client_entitlements) + (select
                  and public.set_paywall(false) ->> 'reason' = 'owner_only',
   'a pending member sees no entitlements or locked content and can''t comp or switch the paywall');
 select pg_temp.check((select count(*) from public.activities) + (select count(*) from public.activity_routes)
-                   + (select count(*) from public.activity_settings) = 0
+                   + (select count(*) from public.activity_settings) + (select count(*) from public.health_days) = 0
+                 and public.import_health('apple_health', '[]', '[]') ->> 'reason' = 'not_client'
+                 and public.set_health_sharing(false) ->> 'reason' = 'not_client'
+                 and public.clear_health_days() ->> 'reason' = 'not_client'
                  and public.log_activity('run', 'manual', now() - interval '1 hour', 600, null, null, null) ->> 'reason' = 'not_client'
                  and public.set_activity_sharing(true) ->> 'reason' = 'not_client'
                  and public.delete_activity((select (ids->>'activity')::uuid from act where org = 'beta')) ->> 'reason' = 'not_client',
@@ -738,6 +757,13 @@ reset role;
 select pg_temp.check(not exists (select 1 from public.activities where id = (select (ids->>'activity')::uuid from act where org = 'alpha'))
                  and not exists (select 1 from public.activity_routes where id = (select (ids->>'route')::uuid from act where org = 'alpha')),
   'positive control: alpha''s own client can delete the activity and its route through the same calls');
+select pg_temp.act_as('cust@a.test');
+set role authenticated;
+select pg_temp.check((public.clear_health_days() ->> 'deleted')::int = 1, 'positive control: alpha''s own client clears their health day');
+reset role;
+select pg_temp.check(not exists (select 1 from public.health_days where id = (select (ids->>'health_day')::uuid from act where org = 'alpha'))
+                 and exists (select 1 from public.health_days where id = (select (ids->>'health_day')::uuid from act where org = 'beta')),
+  'and only theirs');
 select pg_temp.act_as('owner@a.test');
 set role authenticated;
 select pg_temp.attack((select profile from target where org = 'alpha'), (select member from target where org = 'alpha'),
@@ -753,5 +779,6 @@ delete from public.client_entitlements where source = 'comp';
 -- …and no activities or sharing switches.
 delete from public.activities where org_id is not null;
 delete from public.activity_settings where org_id is not null;
+delete from public.health_days where org_id is not null;
 
 \echo 'ALL CROSS-ORG CHECKS PASSED'

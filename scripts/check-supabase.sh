@@ -87,7 +87,7 @@ TABLES=(profiles organizations org_members org_invites org_subscriptions platfor
         cycle_settings cycle_days cycle_guidance resources resource_shares classes class_bookings
         goals body_metrics progress_photos check_ins messages
         challenges challenge_shares challenge_participants challenge_ticks leaderboard_privacy
-        client_entitlements activities activity_routes activity_settings)
+        client_entitlements activities activity_routes activity_settings health_days)
 for t in "${TABLES[@]}"; do
   request GET "/rest/v1/$t?select=*&limit=1"
   if [[ "$STATUS" == 200 && "$BODY" == "[]" ]]; then
@@ -146,6 +146,9 @@ check_rpc end_comp '{"p_client":"00000000-0000-0000-0000-000000000000","p_featur
 check_rpc log_activity '{"p_type":"run","p_source":"manual","p_started_at":"2026-01-01T00:00:00Z","p_duration_s":60,"p_distance_m":null,"p_note":null,"p_route":null}'
 check_rpc delete_activity '{"p_activity":"00000000-0000-0000-0000-000000000000"}'
 check_rpc set_activity_sharing '{"p_share_routes":false}'
+check_rpc import_health '{"p_source":"apple_health","p_workouts":[],"p_days":[]}'
+check_rpc set_health_sharing '{"p_share":true}'
+check_rpc clear_health_days '{}'
 check_rpc delete_my_account '{}'
 check_rpc set_org_subscription '{"p_customer":"cus_x","p_subscription":"sub_x","p_status":"active","p_trial_end":null,"p_period_end":null}'
 

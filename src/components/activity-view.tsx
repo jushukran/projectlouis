@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { HealthView } from '@/components/health-view';
 import { ThemedText } from '@/components/themed-text';
 import { Badge, Button, Card, Chips, Empty, ErrorText, Field, Heading, Loading, Notice } from '@/components/ui';
 import { Radius, Spacing } from '@/constants/theme';
@@ -21,6 +22,7 @@ import {
 } from '@/lib/activity';
 import { addDays, localDate } from '@/lib/cycle';
 import { formatDateTime } from '@/lib/format';
+import { SOURCE_LABEL } from '@/lib/health';
 import { parseNum, type Units } from '@/lib/monitoring';
 import { backgroundCapable, startTracking, stopTracking } from '@/lib/recorder';
 import {
@@ -90,6 +92,7 @@ export function ActivityView({ clientId, asClient }: { clientId: string; asClien
         )
       ) : null}
       <WeekTotals rows={rows} units={units} />
+      <HealthView clientId={clientId} asClient={asClient} onSynced={reload} />
       {asClient ? (
         <SharingCard sharing={sharing} onChanged={reload} />
       ) : (
@@ -424,7 +427,10 @@ function ActivityCard({ activity: a, units, asClient, onDeleted }: { activity: R
         <ThemedText type="smallBold" style={styles.flex}>
           {typeLabel(a.type)}
         </ThemedText>
-        <Badge label={a.source === 'gps' ? 'GPS' : 'Logged'} tone={a.source === 'gps' ? 'info' : 'neutral'} />
+        <Badge
+          label={a.source === 'gps' ? 'GPS' : a.source === 'manual' ? 'Logged' : SOURCE_LABEL[a.source]}
+          tone={a.source === 'manual' ? 'neutral' : 'info'}
+        />
       </View>
       <ThemedText type="small" themeColor="textSecondary">
         {[
