@@ -1,12 +1,13 @@
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider, type Theme } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { useEffect } from 'react';
-import { StyleSheet, useColorScheme, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { accountHeaderRight } from '@/components/account-button';
 import { detailScreenOptions } from '@/components/header-home';
 import { ThemedText } from '@/components/themed-text';
 import { Brand, Spacing } from '@/constants/theme';
+import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useStackOptions } from '@/hooks/use-stack-options';
 import { AuthProvider, useActiveOrg, useAuth } from '@/lib/auth';
 import { brandPalette } from '@/lib/brand';

@@ -5,15 +5,22 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { InviteCards, useMyInvites } from '@/components/invites';
 import { ThemedText } from '@/components/themed-text';
-import { Badge, Button, ErrorText, Icon, type Tone } from '@/components/ui';
+import { Badge, Button, ErrorText, Icon, Segmented, type Tone } from '@/components/ui';
 import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { setSchemePref, useSchemePref, type SchemePref } from '@/lib/appearance';
 import { useAuth } from '@/lib/auth';
 import { supabase } from '@/lib/supabase';
 import { ROLE_LABEL } from '@/lib/format';
 import type { MemberRole } from '@/lib/types';
 
 /** What deleting means; mirrors delete_my_account (account-deletion migration). Adjust when your app keeps records. */
+const APPEARANCE: readonly { value: SchemePref; label: string }[] = [
+  { value: 'system', label: 'System' },
+  { value: 'light', label: 'Light' },
+  { value: 'dark', label: 'Dark' },
+];
+
 const DELETE_EFFECT =
   'Your login, name and email are deleted and you leave every business you belong to. Records a business must keep stay with that business.';
 
@@ -34,6 +41,7 @@ export function AccountButton() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const { profile, session, signOut, org, role: roleKey, memberships, switchOrg } = useAuth();
+  const schemePref = useSchemePref();
   const [open, setOpen] = useState(false);
   const [switching, setSwitching] = useState<string | null>(null);
   const [switchError, setSwitchError] = useState<string | null>(null);
@@ -167,6 +175,14 @@ export function AccountButton() {
                   />
                 ))}
                 <ErrorText>{switchError}</ErrorText>
+              </>
+            ) : null}
+            {!confirming ? (
+              <>
+                <ThemedText type="small" themeColor="textSecondary">
+                  Appearance
+                </ThemedText>
+                <Segmented options={APPEARANCE} value={schemePref} onChange={setSchemePref} />
               </>
             ) : null}
             {invites.length > 0 && !confirming ? <InviteCards invites={invites} onAccepted={close} /> : null}
