@@ -139,7 +139,7 @@ export default function SignIn() {
       style={[styles.flex, { backgroundColor: theme.background }]}>
       <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
         <View style={[styles.hero, { backgroundColor: Brand.ink, paddingTop: insets.top + Spacing.five }]}>
-          <LeopardSpots opacity={0.18} />
+          <LeopardSpots opacity={0.26} />
           <View style={[styles.bubble, styles.bubbleA]} />
           <View style={[styles.bubble, styles.bubbleB]} />
           <View style={styles.brandRow}>

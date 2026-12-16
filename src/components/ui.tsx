@@ -630,25 +630,94 @@ const SPOTS = [
   [36, 16, 38, 25], [80, 44, 42, 5], [2, 52, 44, -15], [28, 46, 30, 35], [50, 58, 40, -30], [90, 66, 30, 20],
   [16, 74, 38, 10], [64, 80, 34, -25], [40, 88, 42, 15], [84, 90, 36, -5],
 ] as const;
+// Cheetah dots between the rosettes: [left, top, size].
+const DOTS = [
+  [18, 12, 7], [48, 8, 5], [78, 14, 6], [22, 38, 5], [70, 34, 8], [44, 40, 6], [94, 52, 5], [16, 62, 7],
+  [40, 70, 5], [76, 62, 6], [58, 72, 7], [6, 86, 6], [30, 94, 5], [72, 94, 7],
+] as const;
+// Broken ring: [angle°, length as a share of the rosette, thickness share]. Gaps between pieces read as a rosette.
+const PIECES = [
+  [10, 0.46, 0.17], [100, 0.36, 0.15], [175, 0.48, 0.18], [262, 0.38, 0.14],
+] as const;
 
-/** Leopard-print rosettes over a hero background (decorative). */
-export function LeopardSpots({ color = Brand.accent, opacity = 0.22 }: { color?: string; opacity?: number }) {
+/** Leopard rosettes (pointed pieces round a pink core) and cheetah dots over a hero background (decorative). */
+export function LeopardSpots({
+  color = Brand.accent,
+  core = Brand.light,
+  opacity = 0.3,
+}: {
+  color?: string;
+  core?: string;
+  opacity?: number;
+}) {
   return (
     <View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity }]}>
-      {SPOTS.map(([left, top, size, rot], i) => (
+      {SPOTS.map(([left, top, s0, rot], i) => {
+        const size = s0 * 1.6;
+        const h = size * 0.8;
+        return (
+          <View
+            key={i}
+            style={{
+              position: 'absolute',
+              left: `${left}%`,
+              top: `${top}%`,
+              width: size,
+              height: h,
+              transform: [{ rotate: `${rot}deg` }],
+            }}>
+            <View
+              style={{
+                position: 'absolute',
+                left: size * 0.22,
+                top: h * 0.24,
+                width: size * 0.56,
+                height: h * 0.52,
+                borderTopLeftRadius: size * 0.3,
+                borderTopRightRadius: size * 0.18,
+                borderBottomRightRadius: size * 0.32,
+                borderBottomLeftRadius: size * 0.14,
+                backgroundColor: core,
+                opacity: 0.9,
+              }}
+            />
+            {PIECES.map(([deg, len, thick], j) => {
+              const a = ((deg + i * 23) * Math.PI) / 180;
+              const w = size * len;
+              const t = size * thick;
+              return (
+                <View
+                  key={j}
+                  style={{
+                    position: 'absolute',
+                    left: size / 2 + size * 0.42 * Math.cos(a) - w / 2,
+                    top: h / 2 + h * 0.42 * Math.sin(a) - t / 2,
+                    width: w,
+                    height: t,
+                    borderTopLeftRadius: t,
+                    borderBottomRightRadius: t,
+                    borderTopRightRadius: 1,
+                    borderBottomLeftRadius: 1,
+                    backgroundColor: color,
+                    transform: [{ rotate: `${(deg + i * 23 + 90) % 360}deg` }],
+                  }}
+                />
+              );
+            })}
+          </View>
+        );
+      })}
+      {DOTS.map(([left, top, d], i) => (
         <View
-          key={i}
+          key={`d${i}`}
           style={{
             position: 'absolute',
             left: `${left}%`,
             top: `${top}%`,
-            width: size,
-            height: size * 0.72,
-            borderRadius: size,
-            borderWidth: size * 0.16,
-            borderColor: color,
-            borderStyle: i % 3 === 0 ? 'dashed' : 'solid',
-            transform: [{ rotate: `${rot}deg` }],
+            width: d * 1.5,
+            height: d * 1.3,
+            borderRadius: d,
+            backgroundColor: color,
           }}
         />
       ))}
