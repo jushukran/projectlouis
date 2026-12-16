@@ -1,5 +1,5 @@
 import { Lucide } from '@react-native-vector-icons/lucide';
-import { useState, type ComponentProps, type PropsWithChildren, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ComponentProps, type PropsWithChildren, type ReactNode } from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -12,6 +12,18 @@ import {
   type TextInputProps,
   type ViewStyle,
 } from 'react-native';
+import Animated, {
+  Easing,
+  FadeIn,
+  FadeInDown,
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withRepeat,
+  withSequence,
+  withSpring,
+  withTiming,
+} from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
@@ -25,6 +37,59 @@ export function Icon({ name, size = 20, color }: { name: IconName; size?: number
   return <Lucide name={name} size={size} color={color ?? theme.text} />;
 }
 
+// Motion: springs for touch, short fades for things that appear. Reanimated honours the system Reduce Motion setting
+// for these (ReduceMotion.System); loops check useReducedMotion themselves.
+const SPRING = { damping: 16, stiffness: 320, mass: 0.6 };
+const APressable = Animated.createAnimatedComponent(Pressable);
+const ENTER = FadeInDown.duration(260).easing(Easing.out(Easing.cubic));
+
+/** A springy press (scale) plus the pressed flag for colour changes. */
+function usePress(to = 0.97) {
+  const [pressed, setPressed] = useState(false);
+  const scale = useSharedValue(1);
+  const style = useAnimatedStyle(() => ({ transform: [{ scale: scale.get() }] }));
+  return {
+    pressed,
+    style,
+    handlers: {
+      onPressIn: () => {
+        setPressed(true);
+        scale.set(withSpring(to, SPRING));
+      },
+      onPressOut: () => {
+        setPressed(false);
+        scale.set(withSpring(1, SPRING));
+      },
+    },
+  };
+}
+
+/** Behind every screen: a soft brand glow and faint, slowly drifting leopard rosettes (decorative). */
+function Aura() {
+  const theme = useTheme();
+  const reduce = useReducedMotion();
+  const drift = useSharedValue(0);
+  useEffect(() => {
+    if (!reduce) drift.set(withRepeat(withTiming(1, { duration: 24000, easing: Easing.inOut(Easing.sin) }), -1, true));
+  }, [reduce, drift]);
+  const style = useAnimatedStyle(() => ({ transform: [{ translateY: drift.get() * -18 }, { rotate: `${drift.get() * 2}deg` }] }));
+  return (
+    <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+      <View
+        style={[
+          StyleSheet.absoluteFill,
+          {
+            backgroundImage: `radial-gradient(circle at 0% 0%, ${theme.primary}1F 0%, transparent 55%), radial-gradient(circle at 100% 100%, ${theme.accent}24 0%, transparent 60%)`,
+          },
+        ]}
+      />
+      <Animated.View style={[StyleSheet.absoluteFill, style]}>
+        <LeopardSpots color={theme.accent} opacity={0.06} />
+      </Animated.View>
+    </View>
+  );
+}
+
 export function Screen({
   children,
   refreshing,
@@ -32,8 +97,10 @@ export function Screen({
 }: PropsWithChildren<{ refreshing?: boolean; onRefresh?: () => void }>) {
   const theme = useTheme();
   return (
-    <ScrollView
-      style={{ backgroundColor: theme.background }}
+    <View style={[styles.flex, { backgroundColor: theme.background }]}>
+      <Aura />
+      <ScrollView
+      style={styles.flex}
       contentContainerStyle={styles.screen}
       contentInsetAdjustmentBehavior="automatic"
       keyboardShouldPersistTaps="handled"
@@ -43,7 +110,8 @@ export function Screen({
         ) : undefined
       }>
       {children}
-    </ScrollView>
+      </ScrollView>
+    </View>
   );
 }
 
@@ -60,20 +128,29 @@ export function Heading({ children, right }: PropsWithChildren<{ right?: ReactNo
 
 export function Card({ children, onPress, style }: PropsWithChildren<{ onPress?: () => void; style?: ViewStyle }>) {
   const theme = useTheme();
-  const body = (pressed: boolean) => [
+  const press = usePress(0.985);
+  const body = [
     styles.card,
     {
-      backgroundColor: pressed ? theme.backgroundElement : theme.surface,
+      backgroundColor: press.pressed ? theme.backgroundElement : theme.surface,
       borderColor: theme.border,
       boxShadow: `0 1px 2px ${theme.shadow}, 0 6px 16px ${theme.shadow}`,
+      // A faint top sheen so cards read as raised paper, not flat boxes.
+      backgroundImage: `linear-gradient(180deg, ${theme.raised}66 0%, transparent 38%)`,
     },
     style,
   ];
-  if (!onPress) return <View style={body(false)}>{children}</View>;
+  if (!onPress) {
+    return (
+      <Animated.View entering={ENTER} style={body}>
+        {children}
+      </Animated.View>
+    );
+  }
   return (
-    <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => body(pressed)}>
+    <APressable accessibilityRole="button" onPress={onPress} {...press.handlers} entering={ENTER} style={[body, press.style]}>
       {children}
-    </Pressable>
+    </APressable>
   );
 }
 
@@ -96,16 +173,20 @@ export function Button({ title, onPress, variant = 'primary', icon, disabled, bu
     danger: { bg: theme.danger, fg: '#FFFFFF', border: theme.danger, edge: '#7E241B' },
   }[variant];
   const inactive = disabled || busy;
+  const press = usePress(0.98);
   return (
-    <Pressable
+    <APressable
       accessibilityRole="button"
       accessibilityState={{ disabled: inactive, busy }}
       disabled={inactive}
       onPress={onPress}
-      style={({ pressed }) => [
+      {...press.handlers}
+      style={[
         styles.button,
         { backgroundColor: bg, borderColor: border, borderBottomColor: edge, opacity: inactive ? 0.5 : 1 },
-        pressed && !inactive && styles.pressed,
+        variant !== 'secondary' && styles.gloss,
+        press.pressed && !inactive && styles.pressed,
+        press.style,
       ]}>
       {busy ? (
         <ActivityIndicator color={fg} />
@@ -115,7 +196,7 @@ export function Button({ title, onPress, variant = 'primary', icon, disabled, bu
           <ThemedText style={[styles.buttonText, { color: fg }]}>{title}</ThemedText>
         </>
       )}
-    </Pressable>
+    </APressable>
   );
 }
 
@@ -156,6 +237,41 @@ export function Field({ label, hint, ...input }: TextInputProps & { label: strin
   );
 }
 
+function Chip({ label, selected, role, onPress }: { label: string; selected: boolean; role: 'button' | 'checkbox'; onPress: () => void }) {
+  const theme = useTheme();
+  const press = usePress(0.94);
+  const pop = useSharedValue(1);
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) first.current = false;
+    else if (selected) pop.set(withSequence(withSpring(1.08, SPRING), withSpring(1, SPRING)));
+  }, [selected, pop]);
+  const popStyle = useAnimatedStyle(() => ({ transform: [{ scale: pop.get() }] }));
+  return (
+    <Animated.View style={popStyle}>
+      <APressable
+        accessibilityRole={role}
+        accessibilityState={role === 'checkbox' ? { checked: selected } : { selected }}
+        onPress={onPress}
+        {...press.handlers}
+        style={[
+          styles.chip,
+          {
+            backgroundColor: selected ? theme.primary : theme.surface,
+            borderColor: selected ? theme.primaryDeep : theme.border,
+            borderBottomWidth: selected ? 3 : 1.5,
+          },
+          selected && styles.gloss,
+          press.style,
+        ]}>
+        <ThemedText type={selected ? 'smallBold' : 'small'} style={{ color: selected ? theme.onPrimary : theme.text }}>
+          {label}
+        </ThemedText>
+      </APressable>
+    </Animated.View>
+  );
+}
+
 export function Chips<T extends string | number>({
   options,
   value,
@@ -165,32 +281,11 @@ export function Chips<T extends string | number>({
   value: T | null;
   onChange: (v: T) => void;
 }) {
-  const theme = useTheme();
   return (
     <View style={styles.chips}>
-      {options.map((o) => {
-        const selected = o.value === value;
-        return (
-          <Pressable
-            key={String(o.value)}
-            accessibilityRole="button"
-            accessibilityState={{ selected }}
-            onPress={() => onChange(o.value)}
-            style={({ pressed }) => [
-              styles.chip,
-              {
-                backgroundColor: selected ? theme.primary : theme.surface,
-                borderColor: selected ? theme.primaryDeep : theme.border,
-                borderBottomWidth: selected ? 3 : 1.5,
-                opacity: pressed ? 0.8 : 1,
-              },
-            ]}>
-            <ThemedText type={selected ? 'smallBold' : 'small'} style={{ color: selected ? theme.onPrimary : theme.text }}>
-              {o.label}
-            </ThemedText>
-          </Pressable>
-        );
-      })}
+      {options.map((o) => (
+        <Chip key={String(o.value)} label={o.label} selected={o.value === value} role="button" onPress={() => onChange(o.value)} />
+      ))}
     </View>
   );
 }
@@ -205,30 +300,18 @@ export function MultiChips<T extends string>({
   value: readonly T[];
   onChange: (v: T[]) => void;
 }) {
-  const theme = useTheme();
   return (
     <View style={styles.chips}>
       {options.map((o) => {
         const selected = value.includes(o.value);
         return (
-          <Pressable
+          <Chip
             key={o.value}
-            accessibilityRole="checkbox"
-            accessibilityState={{ checked: selected }}
+            label={o.label}
+            selected={selected}
+            role="checkbox"
             onPress={() => onChange(selected ? value.filter((v) => v !== o.value) : [...value, o.value])}
-            style={({ pressed }) => [
-              styles.chip,
-              {
-                backgroundColor: selected ? theme.primary : theme.surface,
-                borderColor: selected ? theme.primaryDeep : theme.border,
-                borderBottomWidth: selected ? 3 : 1.5,
-                opacity: pressed ? 0.8 : 1,
-              },
-            ]}>
-            <ThemedText type={selected ? 'smallBold' : 'small'} style={{ color: selected ? theme.onPrimary : theme.text }}>
-              {o.label}
-            </ThemedText>
-          </Pressable>
+          />
         );
       })}
     </View>
@@ -246,8 +329,24 @@ export function Segmented<T extends string>({
   onChange: (v: T) => void;
 }) {
   const theme = useTheme();
+  const [width, setWidth] = useState(0);
+  const index = Math.max(0, options.findIndex((o) => o.value === value));
+  const segW = width ? (width - SEG_PAD * 2 - SEG_GAP * (options.length - 1)) / options.length : 0;
+  const x = useSharedValue(0);
+  useEffect(() => {
+    x.set(withSpring(index * (segW + SEG_GAP), SPRING));
+  }, [index, segW, x]);
+  const pill = useAnimatedStyle(() => ({ transform: [{ translateX: x.get() }] }));
   return (
-    <View style={[styles.segmented, { backgroundColor: theme.backgroundElement }]}>
+    <View
+      style={[styles.segmented, { backgroundColor: theme.backgroundElement }]}
+      onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
+      {segW ? (
+        <Animated.View
+          pointerEvents="none"
+          style={[styles.segmentPill, { width: segW, backgroundColor: theme.raised, boxShadow: `0 1px 3px ${theme.shadow}` }, pill]}
+        />
+      ) : null}
       {options.map((o) => {
         const selected = o.value === value;
         return (
@@ -256,10 +355,7 @@ export function Segmented<T extends string>({
             accessibilityRole="tab"
             accessibilityState={{ selected }}
             onPress={() => onChange(o.value)}
-            style={[
-              styles.segment,
-              selected && { backgroundColor: theme.raised, boxShadow: `0 1px 3px ${theme.shadow}` },
-            ]}>
+            style={[styles.segment, selected && !segW && { backgroundColor: theme.raised }]}>
             <ThemedText type="smallBold" style={{ color: selected ? theme.text : theme.textSecondary }}>
               {o.label}
             </ThemedText>
@@ -269,6 +365,9 @@ export function Segmented<T extends string>({
     </View>
   );
 }
+
+const SEG_PAD = 4;
+const SEG_GAP = 4;
 
 export type Tone = 'neutral' | 'info' | 'success' | 'warning' | 'danger';
 
@@ -306,12 +405,15 @@ export function Notice({ tone = 'info', children }: PropsWithChildren<{ tone?: T
   const { fg, bg } = useTone(tone);
   if (!children) return null;
   return (
-    <View style={[styles.notice, { backgroundColor: bg }]} accessibilityRole={tone === 'danger' ? 'alert' : undefined}>
+    <Animated.View
+      entering={FadeIn.duration(220)}
+      style={[styles.notice, { backgroundColor: bg }]}
+      accessibilityRole={tone === 'danger' ? 'alert' : undefined}>
       <Icon name={NOTICE_ICON[tone]} size={18} color={fg} />
       <ThemedText type="small" style={[styles.flex, { color: fg }]}>
         {children}
       </ThemedText>
-    </View>
+    </Animated.View>
   );
 }
 
@@ -321,15 +423,21 @@ export function ErrorText({ children }: PropsWithChildren) {
 
 export function Empty({ children, icon = 'inbox' }: PropsWithChildren<{ icon?: IconName }>) {
   const theme = useTheme();
+  const reduce = useReducedMotion();
+  const y = useSharedValue(0);
+  useEffect(() => {
+    if (!reduce) y.set(withRepeat(withTiming(-5, { duration: 1600, easing: Easing.inOut(Easing.sin) }), -1, true));
+  }, [reduce, y]);
+  const float = useAnimatedStyle(() => ({ transform: [{ translateY: y.get() }] }));
   return (
-    <View style={styles.empty}>
-      <View style={[styles.emptyIcon, { backgroundColor: theme.tintSoft }]}>
+    <Animated.View entering={ENTER} style={styles.empty}>
+      <Animated.View style={[styles.emptyIcon, { backgroundColor: theme.tintSoft }, float]}>
         <Icon name={icon} size={24} color={theme.tint} />
-      </View>
+      </Animated.View>
       <ThemedText type="small" themeColor="textSecondary" style={styles.center}>
         {children}
       </ThemedText>
-    </View>
+    </Animated.View>
   );
 }
 
@@ -359,33 +467,45 @@ export function TabBar<T extends string>({
         { backgroundColor: theme.surface, borderTopColor: theme.border, paddingBottom: Math.max(insets.bottom, Spacing.two) },
       ]}>
       <View style={styles.tabBarInner}>
-        {items.map((item) => {
-          const selected = item.value === value;
-          const color = selected ? theme.tint : theme.textSecondary;
-          return (
-            <Pressable
-              key={item.value}
-              accessibilityRole="tab"
-              accessibilityState={{ selected }}
-              accessibilityLabel={item.badge ? `${item.label}, ${item.badge} new` : item.label}
-              onPress={() => onChange(item.value)}
-              style={styles.tab}>
-              <View style={[styles.tabIcon, selected && { backgroundColor: theme.tintSoft }]}>
-                <Icon name={item.icon} size={22} color={color} />
-                {item.badge ? (
-                  <View style={[styles.tabBadge, { backgroundColor: theme.danger, borderColor: theme.surface }]}>
-                    <Text style={styles.tabBadgeText}>{item.badge > 9 ? '9+' : item.badge}</Text>
-                  </View>
-                ) : null}
-              </View>
-              <Text style={[styles.tabLabel, { color, fontWeight: selected ? 700 : 500 }]} numberOfLines={1}>
-                {item.label}
-              </Text>
-            </Pressable>
-          );
-        })}
+        {items.map((item) => (
+          <TabButton key={item.value} item={item} selected={item.value === value} onPress={() => onChange(item.value)} />
+        ))}
       </View>
     </View>
+  );
+}
+
+function TabButton<T extends string>({ item, selected, onPress }: { item: TabItem<T>; selected: boolean; onPress: () => void }) {
+  const theme = useTheme();
+  const color = selected ? theme.tint : theme.textSecondary;
+  const bounce = useSharedValue(1);
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) first.current = false;
+    else if (selected) bounce.set(withSequence(withSpring(1.15, SPRING), withSpring(1, SPRING)));
+  }, [selected, bounce]);
+  const style = useAnimatedStyle(() => ({ transform: [{ scale: bounce.get() }] }));
+  return (
+    <Pressable
+      accessibilityRole="tab"
+      accessibilityState={{ selected }}
+      accessibilityLabel={item.badge ? `${item.label}, ${item.badge} new` : item.label}
+      onPress={onPress}
+      style={styles.tab}>
+      <Animated.View style={[styles.tabIcon, selected && { backgroundColor: theme.tintSoft }, style]}>
+        <Icon name={item.icon} size={22} color={color} />
+        {item.badge ? (
+          <Animated.View
+            entering={FadeIn.duration(200)}
+            style={[styles.tabBadge, { backgroundColor: theme.danger, borderColor: theme.surface }]}>
+            <Text style={styles.tabBadgeText}>{item.badge > 9 ? '9+' : item.badge}</Text>
+          </Animated.View>
+        ) : null}
+      </Animated.View>
+      <Text style={[styles.tabLabel, { color, fontWeight: selected ? 700 : 500 }]} numberOfLines={1}>
+        {item.label}
+      </Text>
+    </Pressable>
   );
 }
 
@@ -458,14 +578,16 @@ const styles = StyleSheet.create({
     gap: Spacing.two,
   },
   buttonText: { fontFamily: Fonts.rounded, fontSize: 17, fontWeight: 800, textAlign: 'center', flexShrink: 1 },
-  pressed: { transform: [{ translateY: 3 }], borderBottomWidth: 1.5, marginBottom: 3 },
+  pressed: { top: 3, borderBottomWidth: 1.5, marginBottom: 3 },
+  gloss: { backgroundImage: 'linear-gradient(180deg, rgba(255,255,255,0.22) 0%, rgba(255,255,255,0) 55%)' },
   field: { gap: 6 },
   label: { fontSize: 14, lineHeight: 20, fontWeight: 600 },
   input: { minHeight: 50, borderRadius: Radius.md, borderWidth: 1.5, paddingHorizontal: 14, paddingVertical: 12, fontSize: 16 },
   multiline: { minHeight: 96, textAlignVertical: 'top' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
   chip: { borderRadius: Radius.pill, borderWidth: 1.5, paddingHorizontal: 15, paddingVertical: 8 },
-  segmented: { flexDirection: 'row', borderRadius: Radius.pill, padding: 4, gap: 4 },
+  segmented: { flexDirection: 'row', borderRadius: Radius.pill, padding: SEG_PAD, gap: SEG_GAP },
+  segmentPill: { position: 'absolute', top: SEG_PAD, bottom: SEG_PAD, left: SEG_PAD, borderRadius: Radius.pill },
   segment: { flex: 1, borderRadius: Radius.pill, paddingVertical: 9, alignItems: 'center' },
   badge: {
     flexDirection: 'row',
