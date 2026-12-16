@@ -71,12 +71,12 @@ function usePress(to = 0.97) {
 /**
  * Behind every screen (decorative): soft brand blobs and faint leopard rosettes. Static on purpose: it sits outside
  * the ScrollView, so scrolling never repaints it, and the glass cards above show it through their translucent fill
- * (no live blur in lists). Rasterised once on native.
+ * (no live blur in lists).
  */
 function Aura() {
   const theme = useTheme();
   return (
-    <View pointerEvents="none" style={StyleSheet.absoluteFill} shouldRasterizeIOS renderToHardwareTextureAndroid>
+    <View pointerEvents="none" style={StyleSheet.absoluteFill}>
       <View
         style={[
           StyleSheet.absoluteFill,
@@ -172,11 +172,12 @@ type ButtonProps = {
 
 export function Button({ title, onPress, variant = 'primary', icon, disabled, busy }: ButtonProps) {
   const theme = useTheme();
-  // Candy buttons: a darker bottom edge that presses down.
+  // Candy buttons: a darker edge under the pill that presses down. Drawn as a solid offset shadow, not a thicker
+  // bottom border: iOS draws a seam where border colours meet on a rounded corner.
   const { bg, fg, border, edge } = {
     primary: { bg: theme.primary, fg: theme.onPrimary, border: theme.primary, edge: theme.primaryDeep },
     accent: { bg: theme.accent, fg: theme.onAccent, border: theme.accent, edge: theme.accentDeep },
-    secondary: { bg: theme.glassStrong, fg: theme.text, border: theme.glassEdge, edge: theme.backgroundSelected },
+    secondary: { bg: theme.glassStrong, fg: theme.text, border: theme.border, edge: theme.backgroundSelected },
     danger: { bg: theme.danger, fg: '#FFFFFF', border: theme.danger, edge: '#7E241B' },
   }[variant];
   const inactive = disabled || busy;
@@ -190,7 +191,12 @@ export function Button({ title, onPress, variant = 'primary', icon, disabled, bu
       {...press.handlers}
       style={[
         styles.button,
-        { backgroundColor: bg, borderColor: border, borderBottomColor: edge, opacity: inactive ? 0.5 : 1 },
+        {
+          backgroundColor: bg,
+          borderColor: border,
+          opacity: inactive ? 0.5 : 1,
+          boxShadow: press.pressed && !inactive ? `0 1px 0 ${edge}` : `0 4px 0 ${edge}, 0 8px 18px ${theme.shadow}`,
+        },
         variant !== 'secondary' && styles.gloss,
         press.pressed && !inactive && styles.pressed,
         press.style,
@@ -265,8 +271,8 @@ function Chip({ label, selected, role, onPress }: { label: string; selected: boo
           styles.chip,
           {
             backgroundColor: selected ? theme.primary : theme.glass,
-            borderColor: selected ? theme.primaryDeep : theme.glassEdge,
-            borderBottomWidth: selected ? 3 : 1.5,
+            borderColor: selected ? theme.primary : theme.glassEdge,
+            boxShadow: selected ? `0 3px 0 ${theme.primaryDeep}` : undefined,
           },
           selected && styles.gloss,
           press.style,
@@ -363,7 +369,12 @@ export function Segmented<T extends string>({
             accessibilityState={{ selected }}
             onPress={() => onChange(o.value)}
             style={[styles.segment, selected && !segW && { backgroundColor: theme.raised }]}>
-            <ThemedText type="smallBold" style={{ color: selected ? theme.text : theme.textSecondary }}>
+            <ThemedText
+              type="smallBold"
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.75}
+              style={{ color: selected ? theme.text : theme.textSecondary }}>
               {o.label}
             </ThemedText>
           </Pressable>
@@ -615,7 +626,7 @@ const styles = StyleSheet.create({
     minHeight: 54,
     borderRadius: Radius.pill,
     borderWidth: 1.5,
-    borderBottomWidth: 4.5,
+    marginBottom: 4,
     paddingHorizontal: Spacing.three,
     flexDirection: 'row',
     alignItems: 'center',
@@ -623,7 +634,7 @@ const styles = StyleSheet.create({
     gap: Spacing.two,
   },
   buttonText: { fontFamily: Fonts.rounded, fontSize: 17, fontWeight: 800, textAlign: 'center', flexShrink: 1 },
-  pressed: { top: 3, borderBottomWidth: 1.5, marginBottom: 3 },
+  pressed: { top: 3 },
   gloss: { backgroundImage: 'linear-gradient(180deg, rgba(255,255,255,0.22) 0%, rgba(255,255,255,0) 55%)' },
   field: { gap: 6 },
   label: { fontSize: 14, lineHeight: 20, fontWeight: 600 },
@@ -633,7 +644,7 @@ const styles = StyleSheet.create({
   chip: { borderRadius: Radius.pill, borderWidth: 1.5, paddingHorizontal: 15, paddingVertical: 8 },
   segmented: { flexDirection: 'row', borderRadius: Radius.pill, borderWidth: StyleSheet.hairlineWidth, padding: SEG_PAD, gap: SEG_GAP },
   segmentPill: { position: 'absolute', top: SEG_PAD, bottom: SEG_PAD, left: SEG_PAD, borderRadius: Radius.pill },
-  segment: { flex: 1, borderRadius: Radius.pill, paddingVertical: 9, alignItems: 'center' },
+  segment: { flex: 1, borderRadius: Radius.pill, paddingVertical: 9, paddingHorizontal: 4, alignItems: 'center' },
   badge: {
     flexDirection: 'row',
     alignItems: 'center',
