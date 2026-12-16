@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { ClientChallenges } from '@/components/challenges-view';
 import { BodyView, GoalsView } from '@/components/progress-body';
 import { ThemedText } from '@/components/themed-text';
 import { Badge, Button, Card, Chips, Empty, ErrorText, Field, Loading, Notice, Segmented } from '@/components/ui';
@@ -13,11 +14,11 @@ import { supabase } from '@/lib/supabase';
 import type { CheckIn, Message, WorkoutsDone } from '@/lib/types';
 import { must, useLoad } from '@/lib/use-load';
 
-type Section = 'check_in' | 'goals' | 'body' | 'chat';
+type Section = 'check_in' | 'goals' | 'body' | 'chat' | 'challenges';
 
 /**
  * Goals, body metrics + photos, weekly check-ins and the coach thread of one client. The client sees their own
- * (Progress tab); the team sees a client's on /client/[id]. RLS decides what each can read and write.
+ * (Progress tab, plus their Challenges); the team sees a client's on /client/[id]. RLS decides what each can read and write.
  */
 export function ProgressView({ clientId, asClient, clientName }: { clientId: string; asClient: boolean; clientName?: string }) {
   const [section, setSection] = useState<Section>('check_in');
@@ -36,6 +37,7 @@ export function ProgressView({ clientId, asClient, clientName }: { clientId: str
           { value: 'goals', label: 'Goals' },
           { value: 'body', label: 'Body' },
           { value: 'chat', label: 'Chat' },
+          ...(asClient ? [{ value: 'challenges' as const, label: 'Challenges' }] : []),
         ]}
         value={section}
         onChange={setSection}
@@ -49,6 +51,8 @@ export function ProgressView({ clientId, asClient, clientName }: { clientId: str
         <GoalsView clientId={clientId} units={data.units} />
       ) : section === 'body' ? (
         <BodyView clientId={clientId} asClient={asClient} units={data.units} />
+      ) : section === 'challenges' ? (
+        <ClientChallenges userId={clientId} />
       ) : (
         <Thread clientId={clientId} asClient={asClient} clientName={clientName} />
       )}

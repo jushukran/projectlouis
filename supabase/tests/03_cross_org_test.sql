@@ -194,9 +194,32 @@ begin
   perform pg_temp.try(format($q$delete from storage.objects where bucket_id = 'progress-photos' and name = %L$q$, p->>'object'));
 end $$;
 
+-- Challenges (challenge, its share, participant, tick, privacy) and the client RPCs aimed at the victim's challenge.
+create function pg_temp.attack_challenges(p jsonb) returns void language plpgsql as $$
+begin
+  perform pg_temp.try(format($q$update public.challenges set title = 'pwned', audience = 'all' where id = %L$q$, p->>'challenge'));
+  perform pg_temp.try(format($q$insert into public.challenges (org_id, title, metric, starts_on, ends_on, audience)
+                               values (%L, 'pwned', 'habit', current_date, current_date, 'all')$q$, p->>'org_id'));
+  perform pg_temp.try(format($q$delete from public.challenge_shares where id = %L$q$, p->>'share'));
+  perform pg_temp.try(format($q$insert into public.challenge_shares (org_id, challenge_id, user_id) values (%L, %L, auth.uid())$q$,
+                             p->>'org_id', p->>'challenge'));
+  perform pg_temp.try(format($q$insert into public.challenge_participants (org_id, challenge_id, user_id) values (%L, %L, auth.uid())$q$,
+                             p->>'org_id', p->>'challenge'));
+  perform pg_temp.try(format($q$insert into public.challenge_ticks (org_id, challenge_id, user_id, day) values (%L, %L, %L, current_date - 1)$q$,
+                             p->>'org_id', p->>'challenge', p->>'client'));
+  perform pg_temp.try(format($q$update public.leaderboard_privacy set hide_name = false where id = %L$q$, p->>'privacy'));
+  perform pg_temp.try(format($q$delete from public.leaderboard_privacy where id = %L$q$, p->>'privacy'));
+  perform pg_temp.try(format($q$delete from public.challenge_ticks where id = %L$q$, p->>'tick'));
+  perform pg_temp.try(format($q$delete from public.challenge_participants where id = %L$q$, p->>'participant'));
+  perform pg_temp.try(format($q$select public.join_challenge(%L)$q$, p->>'challenge'));
+  perform pg_temp.try(format($q$select public.tick_challenge(%L)$q$, p->>'challenge'));
+  perform pg_temp.try(format($q$select public.leave_challenge(%L)$q$, p->>'challenge'));
+  perform pg_temp.try(format($q$delete from public.challenges where id = %L$q$, p->>'challenge'));
+end $$;
+
 grant execute on function pg_temp.foreign_rows(), pg_temp.try(text), pg_temp.attack(text, text, text, text),
   pg_temp.attack_programs(jsonb), pg_temp.attack_cycle(jsonb), pg_temp.attack_materials(jsonb),
-  pg_temp.attack_monitoring(jsonb) to authenticated;
+  pg_temp.attack_monitoring(jsonb), pg_temp.attack_challenges(jsonb) to authenticated;
 
 -- Program fixture in each business: the owner builds and assigns, the client logs one set of an open session.
 create temp table prog (org text primary key, ids jsonb);
@@ -335,6 +358,40 @@ select pg_temp.check((select count(*) from mon where (select count(*) from jsonb
   'fixture: both businesses have a client goal, metrics, a photo in Storage, a check-in and a message');
 create temp table photos_before as select name from storage.objects where bucket_id = 'progress-photos';
 
+-- Challenge fixture in each business: the owner publishes a habit challenge to the client, who joins, ticks today
+-- and hides their name.
+create temp table chal (org text primary key, ids jsonb);
+grant select, insert on chal to authenticated;
+do $$
+declare
+  o text;
+  v jsonb;
+begin
+  foreach o in array array['a', 'b'] loop
+    perform pg_temp.act_as('owner@' || o || '.test');
+    set local role authenticated;
+    insert into public.challenges (title, metric, starts_on, ends_on, audience)
+    values ('Challenge ' || o, 'habit', public.org_today() - 1, public.org_today() + 5, 'selected')
+    returning jsonb_build_object('challenge', id, 'org_id', org_id) into v;
+    insert into public.challenge_shares (challenge_id, user_id) values ((v->>'challenge')::uuid, pg_temp.uid('cust@' || o || '.test'))
+    returning v || jsonb_build_object('share', id, 'client', user_id) into v;
+    reset role;
+    perform pg_temp.act_as('cust@' || o || '.test');
+    set local role authenticated;
+    if not ((public.join_challenge((v->>'challenge')::uuid) ->> 'ok')::boolean
+            and (public.tick_challenge((v->>'challenge')::uuid) ->> 'ok')::boolean
+            and (public.set_leaderboard_privacy(true) ->> 'ok')::boolean) then
+      raise exception 'FAIL: fixture join/tick/privacy';
+    end if;
+    v := v || jsonb_build_object('participant', (select id from public.challenge_participants), 'tick', (select id from public.challenge_ticks),
+                                 'privacy', (select id from public.leaderboard_privacy));
+    insert into chal values (case o when 'a' then 'alpha' else 'beta' end, v);
+    reset role;
+  end loop;
+end $$;
+select pg_temp.check((select count(*) from chal where (select count(*) from jsonb_each_text(ids) where value is not null) = 7) = 2,
+  'fixture: both businesses have a shared challenge their client joined, ticked and hid their name on');
+
 -- Victim targets, read as postgres.
 create temp table target (org text primary key, profile text, member text, invite text, org_id text);
 grant select on target to authenticated;
@@ -403,6 +460,15 @@ select pg_temp.check((select count(*) from public.goals) = 1 and (select count(*
                  and (select count(*) from public.messages) = 1
                  and (select count(*) from storage.objects where bucket_id = 'progress-photos') = 1,
   'a client sees their own goal, metrics, photo and its file, check-in and thread');
+select pg_temp.check((select count(*) from public.challenges) = 1 and (select count(*) from public.challenge_ticks) = 1
+                 and (select count(*) from public.challenge_leaderboard((select (ids->>'challenge')::uuid from chal where org = 'alpha'))) = 1
+                 and not exists (select 1 from public.challenge_leaderboard((select (ids->>'challenge')::uuid from chal where org = 'beta'))),
+  'a client sees their challenge and its leaderboard, and no leaderboard of another business''s challenge');
+reset role;
+select pg_temp.act_as('owner@a.test');
+set role authenticated;
+select pg_temp.check(not exists (select 1 from public.challenge_leaderboard((select (ids->>'challenge')::uuid from chal where org = 'beta'))),
+  'an owner reads no leaderboard of another business''s challenge');
 reset role;
 
 select pg_temp.act_as('walkin@b.test');
@@ -424,6 +490,11 @@ select pg_temp.check((select count(*) from public.resources) + (select count(*) 
   'a pending member sees no resources, files or classes');
 select pg_temp.check(public.book_class((select (ids->>'class')::uuid from mat where org = 'beta')) ->> 'reason' = 'not_client',
   'a pending member can''t book a class');
+select pg_temp.check((select count(*) from public.challenges) + (select count(*) from public.challenge_participants)
+                   + (select count(*) from public.challenge_leaderboard((select (ids->>'challenge')::uuid from chal where org = 'beta'))) = 0
+                 and public.join_challenge((select (ids->>'challenge')::uuid from chal where org = 'beta')) ->> 'reason' = 'not_client'
+                 and public.set_leaderboard_privacy(true) ->> 'reason' = 'not_client',
+  'a pending member sees no challenges or leaderboards and can''t join or set privacy');
 select pg_temp.check((select count(*) from public.goals) + (select count(*) from public.body_metrics)
                    + (select count(*) from public.progress_photos) + (select count(*) from public.check_ins)
                    + (select count(*) from public.messages) + (select count(*) from public.client_flags())
@@ -463,6 +534,7 @@ begin
     perform pg_temp.attack_cycle((select ids from cyc where org = t.org));
     perform pg_temp.attack_materials((select ids from mat where org = t.org));
     perform pg_temp.attack_monitoring((select ids from mon where org = t.org));
+    perform pg_temp.attack_challenges((select ids from chal where org = t.org));
     if exists (select 1 from storage.objects where bucket_id = 'progress-photos'
                  and split_part(name, '/', 1) is distinct from public.current_org()::text) then
       raise exception 'FAIL: % sees another business''s progress photos', e;
@@ -483,6 +555,7 @@ begin
     perform pg_temp.attack_cycle((select ids from cyc where org = t.org));
     perform pg_temp.attack_materials((select ids from mat where org = t.org));
     perform pg_temp.attack_monitoring((select ids from mon where org = t.org));
+    perform pg_temp.attack_challenges((select ids from chal where org = t.org));
     if exists (select 1 from storage.objects where bucket_id = 'progress-photos'
                  and split_part(name, '/', 1) is distinct from public.current_org()::text) then
       raise exception 'FAIL: % sees another business''s progress photos', e;
@@ -537,6 +610,18 @@ reset role;
 select pg_temp.check(not exists (select 1 from public.goals where id = (select (ids->>'goal')::uuid from mon where org = 'alpha'))
                  and (select coach_reply = 'pwned' from public.check_ins where id = (select (ids->>'check_in')::uuid from mon where org = 'alpha')),
   'positive control: alpha''s own owner can delete the goal and reply to the check-in through the same calls');
+select pg_temp.act_as('cust@a.test');
+set role authenticated;
+select pg_temp.attack_challenges((select ids from chal where org = 'alpha'));
+reset role;
+select pg_temp.check(not exists (select 1 from public.challenge_participants where id = (select (ids->>'participant')::uuid from chal where org = 'alpha')),
+  'positive control: alpha''s own client can leave the challenge through the same calls');
+select pg_temp.act_as('owner@a.test');
+set role authenticated;
+select pg_temp.attack_challenges((select ids from chal where org = 'alpha'));
+reset role;
+select pg_temp.check(not exists (select 1 from public.challenges where id = (select (ids->>'challenge')::uuid from chal where org = 'alpha')),
+  'positive control: alpha''s own owner can edit and delete the challenge through the same calls');
 select pg_temp.act_as('owner@a.test');
 set role authenticated;
 select pg_temp.attack((select profile from target where org = 'alpha'), (select member from target where org = 'alpha'),

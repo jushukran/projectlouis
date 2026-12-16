@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { TeamChallenges } from '@/components/challenges-view';
 import { ExerciseForm } from '@/components/exercise-form';
 import { ThemedText } from '@/components/themed-text';
 import { Badge, Button, Card, Chips, Empty, ErrorText, Field, Loading, Notice, Segmented } from '@/components/ui';
@@ -13,9 +14,9 @@ import { supabase } from '@/lib/supabase';
 import type { Exercise, Muscle, Program } from '@/lib/types';
 import { must, useLoad } from '@/lib/use-load';
 
-type View_ = 'programs' | 'exercises';
+type View_ = 'programs' | 'exercises' | 'challenges';
 
-/** The team's training content: programs (→ /program/[id] builder) and the exercise library. */
+/** The team's training content: programs (→ /program/[id] builder), the exercise library and group challenges. */
 export function ProgramsTab() {
   const [view, setView] = useState<View_>('programs');
   return (
@@ -23,12 +24,13 @@ export function ProgramsTab() {
       <Segmented
         options={[
           { value: 'programs', label: 'Programs' },
-          { value: 'exercises', label: 'Exercise library' },
+          { value: 'exercises', label: 'Exercises' },
+          { value: 'challenges', label: 'Challenges' },
         ]}
         value={view}
         onChange={setView}
       />
-      {view === 'programs' ? <ProgramList /> : <ExerciseLibrary />}
+      {view === 'programs' ? <ProgramList /> : view === 'exercises' ? <ExerciseLibrary /> : <TeamChallenges />}
     </>
   );
 }

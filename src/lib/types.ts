@@ -512,3 +512,48 @@ export type ClientFlags = {
   last_metric: string | null;
   week_start: string;
 };
+
+export type ChallengeMetric = 'workouts' | 'check_ins' | 'habit';
+export type ChallengeAudience = 'draft' | 'all' | 'selected';
+
+/** A group challenge; dates are local dates in organizations.timezone (inclusive). Ended = ends_on before today. */
+export type Challenge = {
+  id: string;
+  org_id: string;
+  title: string;
+  description: string | null;
+  metric: ChallengeMetric;
+  starts_on: string;
+  ends_on: string;
+  audience: ChallengeAudience;
+  updated_at: string;
+  created_at: string;
+};
+
+/** join_challenge / leave_challenge only. */
+export type ChallengeParticipant = {
+  id: string;
+  org_id: string;
+  challenge_id: string;
+  user_id: string;
+  joined_at: string;
+};
+
+/** A habit tick for one local day. tick_challenge only. */
+export type ChallengeTick = {
+  id: string;
+  org_id: string;
+  challenge_id: string;
+  user_id: string;
+  day: string;
+  created_at: string;
+};
+
+/** challenge_leaderboard(): user_id is null for clients; name is a first name or 'A member' for clients. */
+export type LeaderboardRow = {
+  rank: number;
+  user_id: string | null;
+  name: string;
+  score: number;
+  is_me: boolean;
+};
