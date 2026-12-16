@@ -105,8 +105,40 @@ export function SettingsTab() {
     await refreshProfile();
   }
 
+  async function setPaywall(on: boolean) {
+    setBusy('paywall');
+    setError(null);
+    const { data, error } = await supabase.rpc('set_paywall', { p_on: on });
+    setBusy(null);
+    const r = data as RpcResult | null;
+    if (error || !r?.ok) {
+      console.error('[settings] set_paywall failed', error ?? r);
+      setError(error?.message ?? 'Only the owner can change this.');
+      return;
+    }
+    await refreshProfile();
+  }
+
   return (
     <>
+      <Heading>Paid features</Heading>
+      <Card>
+        <ThemedText type="small" themeColor="textSecondary">
+          When on, clients keep the free basics (intake, cycle log and today&apos;s phase, class schedule, goals, body
+          and challenges), and need Premium for programs, phase guidance, premium library items, class booking and
+          coaching. Mark content Free or Premium where you edit it. Give a client free access from their page.
+        </ThemedText>
+        <Segmented
+          options={[
+            { value: 'off', label: 'Everything free' },
+            { value: 'on', label: 'Paid features on' },
+          ]}
+          value={org.paywall ? 'on' : 'off'}
+          onChange={(v) => {
+            if (busy !== 'paywall') void setPaywall(v === 'on');
+          }}
+        />
+      </Card>
       <Heading>New sign-ups</Heading>
       <Card>
         <ThemedText type="small" themeColor="textSecondary">

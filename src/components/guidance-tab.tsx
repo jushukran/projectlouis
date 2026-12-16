@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { TOPIC_ICON, usePhaseColors } from '@/components/cycle-ui';
+import { AccessChips } from '@/components/paywall';
 import { ThemedText } from '@/components/themed-text';
 import { Button, Card, Chips, Empty, ErrorText, Field, Icon, Loading, Notice } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
@@ -82,15 +83,16 @@ function BlockEditor({
   const theme = useTheme();
   const [title, setTitle] = useState(block?.title ?? '');
   const [body, setBody] = useState(block?.body ?? '');
+  const [access, setAccess] = useState(block?.access ?? 'premium');
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<{ tone: 'success' | 'warning'; text: string } | null>(null);
-  const dirty = title !== (block?.title ?? '') || body !== (block?.body ?? '');
+  const dirty = title !== (block?.title ?? '') || body !== (block?.body ?? '') || access !== (block?.access ?? 'premium');
 
   async function save() {
     if (title.trim().length < 2 || !body.trim()) return setNote({ tone: 'warning', text: 'Add a title and some text.' });
     setBusy(true);
     setNote(null);
-    const values = { title: title.trim(), body: body.trim() };
+    const values = { title: title.trim(), body: body.trim(), access };
     const { error } = block
       ? await supabase.from('cycle_guidance').update(values).eq('id', block.id)
       : await supabase.from('cycle_guidance').insert({ phase, topic, ...values });
@@ -113,6 +115,7 @@ function BlockEditor({
       </View>
       <Field label="Title" value={title} onChangeText={setTitle} maxLength={80} placeholder="Follicular phase foods" />
       <Field label="Text" value={body} onChangeText={setBody} maxLength={1500} multiline />
+      <AccessChips value={access} onChange={setAccess} />
       <Notice tone={note?.tone}>{note?.text}</Notice>
       <Button title="Save" icon="check" variant="secondary" onPress={save} busy={busy} disabled={!dirty} />
     </Card>

@@ -2,6 +2,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { AccessChips } from '@/components/paywall';
 import { ThemedText } from '@/components/themed-text';
 import {
   Badge,
@@ -199,6 +200,7 @@ function ProgramDetails({ program, onSaved }: { program: Program; onSaved: () =>
   const [name, setName] = useState(program.name);
   const [description, setDescription] = useState(program.description ?? '');
   const [weeks, setWeeks] = useState<number | null>(program.weeks);
+  const [access, setAccess] = useState(program.access);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -226,6 +228,7 @@ function ProgramDetails({ program, onSaved }: { program: Program; onSaved: () =>
       <Field label="Description for the client" value={description} onChangeText={setDescription} multiline maxLength={1000} />
       <Heading>Length</Heading>
       <Chips options={WEEKS} value={weeks} onChange={(v) => setWeeks(v === weeks ? null : v)} />
+      <AccessChips value={access} onChange={setAccess} />
       <ErrorText>{error}</ErrorText>
       <Button
         title="Save details"
@@ -234,7 +237,7 @@ function ProgramDetails({ program, onSaved }: { program: Program; onSaved: () =>
         onPress={() =>
           name.trim().length < 2
             ? setError('Give the program a name.')
-            : save({ name: name.trim(), description: description.trim() || null, weeks })
+            : save({ name: name.trim(), description: description.trim() || null, weeks, access })
         }
       />
       <Button

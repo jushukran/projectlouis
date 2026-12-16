@@ -9,10 +9,12 @@ import {
   PhaseTag,
   predictionLine,
 } from '@/components/cycle-ui';
+import { Paywall } from '@/components/paywall';
 import { ThemedText } from '@/components/themed-text';
 import { Button, Card, Chips, ErrorText, Heading, Loading, Notice } from '@/components/ui';
 import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { useAccess } from '@/lib/access';
 import { useAuth } from '@/lib/auth';
 import { addDays, labelOf, localDate, PHASES, periodsOf, predict, REASONS, STATUSES } from '@/lib/cycle';
 import { supabase } from '@/lib/supabase';
@@ -30,6 +32,7 @@ export function CycleTab() {
   const theme = useTheme();
   const { session } = useAuth();
   const uid = session?.user.id ?? '';
+  const { locked } = useAccess();
   const [logDay, setLogDay] = useState<string | null>(null);
   const [phaseView, setPhaseView] = useState<CyclePhase | null>(null);
   const [editing, setEditing] = useState(false);
@@ -84,6 +87,7 @@ export function CycleTab() {
   const periods = periodsOf(days);
   const p = predict(days, today);
   const shownPhase = phaseView ?? p.phase ?? 'follicular';
+  const lockedGuidance = locked.filter((i) => i.kind === 'guidance' && i.phase === shownPhase);
   const existing = (day: string) => days.find((d) => d.day === day) ?? null;
 
   return (
@@ -116,7 +120,10 @@ export function CycleTab() {
 
       <Heading>Guidance</Heading>
       <Chips options={PHASES} value={shownPhase} onChange={setPhaseView} />
-      <GuidanceCards phase={shownPhase} guidance={guidance} />
+      {lockedGuidance.length && !guidance.some((g) => g.phase === shownPhase) ? null : (
+        <GuidanceCards phase={shownPhase} guidance={guidance} />
+      )}
+      {lockedGuidance.length ? <Paywall feature="guidance" items={lockedGuidance} /> : null}
 
       <Heading>Settings</Heading>
       <Card onPress={() => setEditing(true)}>

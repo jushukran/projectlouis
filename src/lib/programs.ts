@@ -84,4 +84,5 @@ export const PROGRAM_REFUSAL: Record<string, string> = {
   nothing_logged: 'Tick at least one set before finishing.',
   invalid: 'That number is out of range.',
   not_owner: 'Only the owner can do that.',
+  premium_required: 'Training programs are part of Premium. Ask your coach to unlock them.',
 };

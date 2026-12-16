@@ -1,6 +1,7 @@
 import { useLocalSearchParams } from 'expo-router';
 
 import { ClientCycle } from '@/components/client-cycle';
+import { ClientPremium } from '@/components/client-premium';
 import { ClientTraining } from '@/components/client-training';
 import { STATUS_TONE } from '@/components/clients-tab';
 import { IntakeSummary } from '@/components/intake-summary';
@@ -53,6 +54,7 @@ export default function ClientScreen() {
       )}
       <ClientCycle clientId={person.id} />
       <ClientTraining clientId={person.id} />
+      <ClientPremium clientId={person.id} />
     </Screen>
   );
 }

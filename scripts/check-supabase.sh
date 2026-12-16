@@ -86,7 +86,8 @@ TABLES=(profiles organizations org_members org_invites org_subscriptions platfor
         exercises programs workouts workout_exercises program_assignments workout_sessions set_logs
         cycle_settings cycle_days cycle_guidance resources resource_shares classes class_bookings
         goals body_metrics progress_photos check_ins messages
-        challenges challenge_shares challenge_participants challenge_ticks leaderboard_privacy)
+        challenges challenge_shares challenge_participants challenge_ticks leaderboard_privacy
+        client_entitlements)
 for t in "${TABLES[@]}"; do
   request GET "/rest/v1/$t?select=*&limit=1"
   if [[ "$STATUS" == 200 && "$BODY" == "[]" ]]; then
@@ -136,6 +137,12 @@ check_rpc leave_challenge '{"p_challenge":"00000000-0000-0000-0000-000000000000"
 check_rpc tick_challenge '{"p_challenge":"00000000-0000-0000-0000-000000000000"}'
 check_rpc set_leaderboard_privacy '{"p_hide":true}'
 check_rpc challenge_leaderboard '{"p_challenge":"00000000-0000-0000-0000-000000000000"}'
+check_rpc my_access '{}'
+check_rpc locked_content '{}'
+check_rpc has_entitlement '{"p_feature":"programs"}'
+check_rpc set_paywall '{"p_on":false}'
+check_rpc comp_client '{"p_client":"00000000-0000-0000-0000-000000000000","p_feature":"premium","p_days":30}'
+check_rpc end_comp '{"p_client":"00000000-0000-0000-0000-000000000000","p_feature":"premium"}'
 check_rpc delete_my_account '{}'
 check_rpc set_org_subscription '{"p_customer":"cus_x","p_subscription":"sub_x","p_status":"active","p_trial_end":null,"p_period_end":null}'
 

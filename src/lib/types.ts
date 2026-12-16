@@ -27,6 +27,8 @@ export type Organization = {
   logo_path: string | null;
   /** Link sign-ups become clients instead of pending (set_open_signup, owner only). */
   open_signup: boolean;
+  /** Paid features need an entitlement (set_paywall, owner only). Off = everything free. */
+  paywall: boolean;
   created_by: string | null;
   created_at: string;
 };
@@ -222,6 +224,7 @@ export type Program = {
   id: string;
   org_id: string;
   name: string;
+  access: ContentAccess;
   description: string | null;
   weeks: number | null;
   archived: boolean;
@@ -354,6 +357,7 @@ export type CycleGuidance = {
   org_id: string;
   phase: CyclePhase;
   topic: CycleTopic;
+  access: ContentAccess;
   title: string;
   body: string;
   updated_at: string;
@@ -369,6 +373,7 @@ export type Resource = {
   id: string;
   org_id: string;
   title: string;
+  access: ContentAccess;
   description: string | null;
   kind: 'file' | 'link';
   url: string | null;
@@ -396,6 +401,7 @@ export type ClassSession = {
   id: string;
   org_id: string;
   title: string;
+  access: ContentAccess;
   description: string | null;
   starts_at: string;
   duration_min: number;
@@ -556,4 +562,38 @@ export type LeaderboardRow = {
   name: string;
   score: number;
   is_me: boolean;
+};
+
+// ───────────────────────── Freemium (phase 6) ─────────────────────────
+
+/** free = anyone it is published to; premium = needs the matching feature when the paywall is on. */
+export type ContentAccess = 'free' | 'premium';
+/** 'premium' grants every other feature. */
+export type EntitlementFeature = 'premium' | 'programs' | 'guidance' | 'library' | 'classes' | 'coaching';
+export type PaidFeature = Exclude<EntitlementFeature, 'premium'>;
+export type EntitlementSource = 'stripe' | 'apple' | 'google' | 'comp';
+
+/** comp_client / end_comp (owner) only; store sources come later. expires_at null = no end. */
+export type ClientEntitlement = {
+  id: string;
+  org_id: string;
+  user_id: string;
+  feature: EntitlementFeature;
+  source: EntitlementSource;
+  expires_at: string | null;
+  updated_at: string;
+  created_at: string;
+};
+
+/** my_access(): the caller's features in the current business (all true while the paywall is off, and for the team). */
+export type MyAccess = { paywall: boolean } & Record<PaidFeature, boolean>;
+
+/** locked_content(): premium items the calling client could unlock. Titles only, never urls or files. */
+export type LockedItem = {
+  kind: 'resource' | 'guidance' | 'program';
+  id: string;
+  title: string;
+  detail: string | null;
+  phase: CyclePhase | null;
+  topic: string | null;
 };

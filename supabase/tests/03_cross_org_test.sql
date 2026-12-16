@@ -217,9 +217,22 @@ begin
   perform pg_temp.try(format($q$delete from public.challenges where id = %L$q$, p->>'challenge'));
 end $$;
 
+-- Freemium (entitlements, comps) aimed at the victim's client and comp.
+create function pg_temp.attack_freemium(p jsonb) returns void language plpgsql as $$
+begin
+  perform pg_temp.try(format($q$insert into public.client_entitlements (org_id, user_id, feature, source) values (%L, %L, 'library', 'comp')$q$,
+                             p->>'org_id', p->>'client'));
+  perform pg_temp.try(format($q$insert into public.client_entitlements (org_id, user_id, feature, source) values (%L, auth.uid(), 'premium', 'comp')$q$,
+                             p->>'org_id'));
+  perform pg_temp.try(format($q$update public.client_entitlements set expires_at = null where id = %L$q$, p->>'entitlement'));
+  perform pg_temp.try(format($q$select public.comp_client(%L, 'library', null)$q$, p->>'client'));
+  perform pg_temp.try(format($q$select public.end_comp(%L, 'premium')$q$, p->>'client'));
+  perform pg_temp.try(format($q$delete from public.client_entitlements where id = %L$q$, p->>'entitlement'));
+end $$;
+
 grant execute on function pg_temp.foreign_rows(), pg_temp.try(text), pg_temp.attack(text, text, text, text),
   pg_temp.attack_programs(jsonb), pg_temp.attack_cycle(jsonb), pg_temp.attack_materials(jsonb),
-  pg_temp.attack_monitoring(jsonb), pg_temp.attack_challenges(jsonb) to authenticated;
+  pg_temp.attack_monitoring(jsonb), pg_temp.attack_challenges(jsonb), pg_temp.attack_freemium(jsonb) to authenticated;
 
 -- Program fixture in each business: the owner builds and assigns, the client logs one set of an open session.
 create temp table prog (org text primary key, ids jsonb);
@@ -392,6 +405,29 @@ end $$;
 select pg_temp.check((select count(*) from chal where (select count(*) from jsonb_each_text(ids) where value is not null) = 7) = 2,
   'fixture: both businesses have a shared challenge their client joined, ticked and hid their name on');
 
+-- Freemium fixture in each business: the owner turns the paywall on and comps the client premium for 30 days.
+create temp table frm (org text primary key, ids jsonb);
+grant select, insert on frm to authenticated;
+do $$
+declare
+  o text;
+begin
+  foreach o in array array['a', 'b'] loop
+    perform pg_temp.act_as('owner@' || o || '.test');
+    set local role authenticated;
+    if not ((public.set_paywall(true) ->> 'ok')::boolean
+            and (public.comp_client(pg_temp.uid('cust@' || o || '.test'), 'premium', 30) ->> 'ok')::boolean) then
+      raise exception 'FAIL: fixture paywall/comp';
+    end if;
+    insert into frm select case o when 'a' then 'alpha' else 'beta' end,
+                           jsonb_build_object('entitlement', e.id, 'client', e.user_id, 'org_id', e.org_id)
+      from public.client_entitlements e;
+    reset role;
+  end loop;
+end $$;
+select pg_temp.check((select count(*) from frm where (select count(*) from jsonb_each_text(ids) where value is not null) = 3) = 2,
+  'fixture: both businesses have the paywall on and a comped client');
+
 -- Victim targets, read as postgres.
 create temp table target (org text primary key, profile text, member text, invite text, org_id text);
 grant select on target to authenticated;
@@ -464,6 +500,8 @@ select pg_temp.check((select count(*) from public.challenges) = 1 and (select co
                  and (select count(*) from public.challenge_leaderboard((select (ids->>'challenge')::uuid from chal where org = 'alpha'))) = 1
                  and not exists (select 1 from public.challenge_leaderboard((select (ids->>'challenge')::uuid from chal where org = 'beta'))),
   'a client sees their challenge and its leaderboard, and no leaderboard of another business''s challenge');
+select pg_temp.check((select count(*) from public.client_entitlements) = 1 and (public.my_access() ->> 'library')::boolean,
+  'a comped client sees their own entitlement and has access in their business');
 reset role;
 select pg_temp.act_as('owner@a.test');
 set role authenticated;
@@ -504,6 +542,10 @@ select pg_temp.check(public.submit_check_in(3, 3, 3, 3, 3, 'all', null) ->> 'rea
                  and public.log_body_metrics(current_date, 60, null, null, null, null, null, null) ->> 'reason' = 'not_client'
                  and public.reply_check_in((select (ids->>'check_in')::uuid from mon where org = 'beta'), 'x') ->> 'reason' = 'not_team',
   'a pending member can''t check in, log metrics or reply');
+select pg_temp.check((select count(*) from public.client_entitlements) + (select count(*) from public.locked_content()) = 0
+                 and public.comp_client((select (ids->>'client')::uuid from frm where org = 'beta'), 'premium', null) ->> 'reason' = 'owner_only'
+                 and public.set_paywall(false) ->> 'reason' = 'owner_only',
+  'a pending member sees no entitlements or locked content and can''t comp or switch the paywall');
 reset role;
 
 -- One person in two businesses sees only the current one.
@@ -535,6 +577,7 @@ begin
     perform pg_temp.attack_materials((select ids from mat where org = t.org));
     perform pg_temp.attack_monitoring((select ids from mon where org = t.org));
     perform pg_temp.attack_challenges((select ids from chal where org = t.org));
+    perform pg_temp.attack_freemium((select ids from frm where org = t.org));
     if exists (select 1 from storage.objects where bucket_id = 'progress-photos'
                  and split_part(name, '/', 1) is distinct from public.current_org()::text) then
       raise exception 'FAIL: % sees another business''s progress photos', e;
@@ -556,6 +599,7 @@ begin
     perform pg_temp.attack_materials((select ids from mat where org = t.org));
     perform pg_temp.attack_monitoring((select ids from mon where org = t.org));
     perform pg_temp.attack_challenges((select ids from chal where org = t.org));
+    perform pg_temp.attack_freemium((select ids from frm where org = t.org));
     if exists (select 1 from storage.objects where bucket_id = 'progress-photos'
                  and split_part(name, '/', 1) is distinct from public.current_org()::text) then
       raise exception 'FAIL: % sees another business''s progress photos', e;
@@ -624,11 +668,22 @@ select pg_temp.check(not exists (select 1 from public.challenges where id = (sel
   'positive control: alpha''s own owner can edit and delete the challenge through the same calls');
 select pg_temp.act_as('owner@a.test');
 set role authenticated;
+select pg_temp.attack_freemium((select ids from frm where org = 'alpha'));
+reset role;
+select pg_temp.check(not exists (select 1 from public.client_entitlements where id = (select (ids->>'entitlement')::uuid from frm where org = 'alpha'))
+                 and exists (select 1 from public.client_entitlements where org_id = pg_temp.org('alpha') and feature = 'library' and expires_at is null),
+  'positive control: alpha''s own owner can comp and end comps through the same calls');
+select pg_temp.act_as('owner@a.test');
+set role authenticated;
 select pg_temp.attack((select profile from target where org = 'alpha'), (select member from target where org = 'alpha'),
                       (select invite from target where org = 'alpha'), (select org_id from target where org = 'alpha'));
 reset role;
 select pg_temp.check((select d from before where org = 'alpha') <> pg_temp.digest(pg_temp.org('alpha')),
   'positive control: alpha''s own owner can make those changes');
 rollback;
+
+-- Later files start with the paywall off and no comps.
+update public.organizations set paywall = false where paywall;
+delete from public.client_entitlements where source = 'comp';
 
 \echo 'ALL CROSS-ORG CHECKS PASSED'

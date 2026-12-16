@@ -2,10 +2,12 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { ClientChallenges } from '@/components/challenges-view';
+import { Paywall } from '@/components/paywall';
 import { BodyView, GoalsView } from '@/components/progress-body';
 import { ThemedText } from '@/components/themed-text';
 import { Badge, Button, Card, Chips, Empty, ErrorText, Field, Loading, Notice, Segmented } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
+import { PREMIUM_REFUSAL, useAccess } from '@/lib/access';
 import { useAuth } from '@/lib/auth';
 import { dayLabel } from '@/lib/cycle';
 import { formatDateTime } from '@/lib/format';
@@ -22,6 +24,9 @@ type Section = 'check_in' | 'goals' | 'body' | 'chat' | 'challenges';
  */
 export function ProgressView({ clientId, asClient, clientName }: { clientId: string; asClient: boolean; clientName?: string }) {
   const [section, setSection] = useState<Section>('check_in');
+  const { access } = useAccess();
+  // Behind the paywall a client keeps reading their check-ins and thread but can't add to them.
+  const locked = asClient && !access.coaching;
   const { data, error } = useLoad(async () => {
     const r = must(await supabase.from('client_profiles').select('units').eq('user_id', clientId).maybeSingle()) as {
       units: Units;
@@ -46,7 +51,7 @@ export function ProgressView({ clientId, asClient, clientName }: { clientId: str
       {!data ? (
         <Loading />
       ) : section === 'check_in' ? (
-        <CheckIns clientId={clientId} asClient={asClient} />
+        <CheckIns clientId={clientId} asClient={asClient} locked={locked} />
       ) : section === 'goals' ? (
         <GoalsView clientId={clientId} units={data.units} />
       ) : section === 'body' ? (
@@ -54,7 +59,7 @@ export function ProgressView({ clientId, asClient, clientName }: { clientId: str
       ) : section === 'challenges' ? (
         <ClientChallenges userId={clientId} />
       ) : (
-        <Thread clientId={clientId} asClient={asClient} clientName={clientName} />
+        <Thread clientId={clientId} asClient={asClient} clientName={clientName} locked={locked} />
       )}
     </>
   );
@@ -62,7 +67,7 @@ export function ProgressView({ clientId, asClient, clientName }: { clientId: str
 
 // ───────────────────────── Weekly check-ins ─────────────────────────
 
-function CheckIns({ clientId, asClient }: { clientId: string; asClient: boolean }) {
+function CheckIns({ clientId, asClient, locked }: { clientId: string; asClient: boolean; locked: boolean }) {
   const [editing, setEditing] = useState(false);
   const { data, error, loading, reload } = useLoad(async () => {
     const [rows, today] = await Promise.all([
@@ -81,7 +86,9 @@ function CheckIns({ clientId, asClient }: { clientId: string; asClient: boolean 
 
   return (
     <>
-      {asClient && (!current || editing) ? (
+      {locked ? (
+        <Paywall feature="coaching" />
+      ) : asClient && (!current || editing) ? (
         <CheckInForm
           initial={current}
           onDone={async () => {
@@ -93,7 +100,7 @@ function CheckIns({ clientId, asClient }: { clientId: string; asClient: boolean 
       ) : asClient && current && !current.replied_at ? (
         <Notice tone="success">Checked in for this week. You can change it until your coach replies.</Notice>
       ) : null}
-      {asClient && current && !current.replied_at && !editing ? (
+      {asClient && !locked && current && !current.replied_at && !editing ? (
         <Button title="Change this week's answers" icon="pencil" variant="secondary" onPress={() => setEditing(true)} />
       ) : null}
       {!asClient && !current ? <Notice tone="warning">No check-in yet this week.</Notice> : null}
@@ -143,6 +150,8 @@ function CheckInForm({ initial, onDone, onCancel }: { initial: CheckIn | null; o
           ? 'Your coach has already replied to this week.'
           : data.reason === 'not_client'
             ? 'Only clients check in.'
+            : data.reason === 'premium_required'
+              ? PREMIUM_REFUSAL
             : 'Answer every question.',
       );
     }
@@ -233,7 +242,17 @@ function CheckInCard({ checkIn: c, asClient, onReplied }: { checkIn: CheckIn; as
 
 // ───────────────────────── Messages ─────────────────────────
 
-function Thread({ clientId, asClient, clientName }: { clientId: string; asClient: boolean; clientName?: string }) {
+function Thread({
+  clientId,
+  asClient,
+  clientName,
+  locked,
+}: {
+  clientId: string;
+  asClient: boolean;
+  clientName?: string;
+  locked: boolean;
+}) {
   const { session } = useAuth();
   const me = session?.user.id;
   const [body, setBody] = useState('');
@@ -259,7 +278,15 @@ function Thread({ clientId, asClient, clientName }: { clientId: string; asClient
       console.error('[monitoring] send_message failed', rpcError);
       return setErr(rpcError.message);
     }
-    if (!res.ok) return setErr(res.reason === 'invalid' ? 'Write a message first.' : 'Could not send this message.');
+    if (!res.ok) {
+      return setErr(
+        res.reason === 'invalid'
+          ? 'Write a message first.'
+          : res.reason === 'premium_required'
+            ? PREMIUM_REFUSAL
+            : 'Could not send this message.',
+      );
+    }
     setBody('');
     await reload();
   }
@@ -289,9 +316,15 @@ function Thread({ clientId, asClient, clientName }: { clientId: string; asClient
           {asClient ? 'Questions for your coach? Send a message.' : 'No messages yet.'}
         </Empty>
       )}
-      <Field label="Message" value={body} onChangeText={setBody} multiline maxLength={2000} />
-      <ErrorText>{err}</ErrorText>
-      <Button title="Send" icon="send" onPress={send} disabled={!body.trim()} busy={busy} />
+      {locked ? (
+        <Paywall feature="coaching" />
+      ) : (
+        <>
+          <Field label="Message" value={body} onChangeText={setBody} multiline maxLength={2000} />
+          <ErrorText>{err}</ErrorText>
+          <Button title="Send" icon="send" onPress={send} disabled={!body.trim()} busy={busy} />
+        </>
+      )}
       <Button title="Refresh" icon="refresh-cw" variant="secondary" onPress={reload} disabled={busy} />
     </>
   );

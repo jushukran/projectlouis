@@ -2,9 +2,11 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { ClassesView } from '@/components/classes-view';
+import { AccessChips, Paywall } from '@/components/paywall';
 import { ThemedText } from '@/components/themed-text';
 import { Badge, Button, Card, Chips, Empty, ErrorText, Field, Icon, Loading, MultiChips, Segmented } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
+import { useAccess } from '@/lib/access';
 import { useAuth } from '@/lib/auth';
 import { labelOf, PHASES } from '@/lib/cycle';
 import {
@@ -42,8 +44,9 @@ type TopicFilter = ResourceTopic | 'any';
 const TOPIC_FILTER: readonly { value: TopicFilter; label: string }[] = [{ value: 'any', label: 'All' }, ...RESOURCE_TOPICS];
 
 function Library() {
-  const { role } = useAuth();
+  const { role, org } = useAuth();
   const team = role === 'owner' || role === 'staff';
+  const { locked } = useAccess();
   const [topic, setTopic] = useState<TopicFilter>('any');
   const [editing, setEditing] = useState<Resource | 'new' | null>(null);
   const [note, setNote] = useState<string | null>(null);
@@ -75,6 +78,8 @@ function Library() {
     );
   }
   const items = (data ?? []).filter((r) => topic === 'any' || r.topics.includes(topic));
+  // Premium previews: titles only (locked_content); RLS hides the rows and their files.
+  const previews = topic === 'any' ? locked.filter((i) => i.kind === 'resource') : [];
 
   return (
     <>
@@ -84,7 +89,7 @@ function Library() {
       {team ? <Button title="Add resource" icon="plus" onPress={() => setEditing('new')} /> : null}
       <ErrorText>{error ?? note}</ErrorText>
       <Chips options={TOPIC_FILTER} value={topic} onChange={setTopic} />
-      {!items.length ? <Empty icon="library">Nothing here yet.</Empty> : null}
+      {!items.length && !previews.length ? <Empty icon="library">Nothing here yet.</Empty> : null}
       {items.map((r) => (
         <Card key={r.id}>
           <View style={styles.row}>
@@ -92,6 +97,7 @@ function Library() {
             <ThemedText type="smallBold" style={styles.flex} numberOfLines={2}>
               {r.title}
             </ThemedText>
+            {team && org?.paywall && r.access === 'premium' ? <Badge label="Premium" tone="info" /> : null}
             {team ? <Badge label={labelOf(AUDIENCES, r.audience)} tone={r.audience === 'draft' ? 'warning' : 'info'} /> : null}
           </View>
           {r.description ? (
@@ -114,6 +120,7 @@ function Library() {
           {team ? <Button title="Edit" icon="pencil" variant="secondary" onPress={() => setEditing(r)} /> : null}
         </Card>
       ))}
+      {previews.length ? <Paywall feature="library" items={previews} /> : null}
     </>
   );
 }
@@ -145,6 +152,7 @@ function ResourceForm({ resource, onDone }: { resource: Resource | null; onDone:
   const [topics, setTopics] = useState<ResourceTopic[]>(resource?.topics ?? []);
   const [phase, setPhase] = useState<PhasePick>(resource?.phase ?? 'any');
   const [audience, setAudience] = useState<ResourceAudience>(resource?.audience ?? 'draft');
+  const [access, setAccess] = useState(resource?.access ?? 'premium');
   const [picked, setPicked] = useState<string[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -183,6 +191,7 @@ function ResourceForm({ resource, onDone }: { resource: Resource | null; onDone:
       topics,
       phase: phase === 'any' ? null : phase,
       audience,
+      access,
     };
     try {
       if (resource) {
@@ -281,6 +290,7 @@ function ResourceForm({ resource, onDone }: { resource: Resource | null; onDone:
       <MultiChips options={RESOURCE_TOPICS} value={topics} onChange={setTopics} />
       <ThemedText type="smallBold">Cycle phase</ThemedText>
       <Chips options={PHASE_PICK} value={phase} onChange={setPhase} />
+      <AccessChips value={access} onChange={setAccess} />
       <ThemedText type="smallBold">Who can see it</ThemedText>
       <Segmented options={AUDIENCES} value={audience} onChange={setAudience} />
       {audience === 'selected' ? (

@@ -1,28 +1,32 @@
 import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
+import { Paywall } from '@/components/paywall';
 import { ThemedText } from '@/components/themed-text';
 import { Badge, Card, Empty, ErrorText, Heading, Loading } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
+import { useAccess } from '@/lib/access';
 import { useAuth } from '@/lib/auth';
 import { formatDay } from '@/lib/format';
 import { supabase } from '@/lib/supabase';
 import type { Program, ProgramAssignment, Workout, WorkoutSession } from '@/lib/types';
 import { must, useLoad } from '@/lib/use-load';
 
-type Current = ProgramAssignment & { programs: Program };
+// programs is null when RLS hides a premium plan from a client without the programs feature.
+type Current = ProgramAssignment & { programs: Program | null };
 type WorkoutRow = Workout & { workout_exercises: { count: number }[] };
 
 /** A client's current program: its workouts (→ /workout/[id] to log) and their recent sessions. RLS: own rows only. */
 export function TrainTab() {
   const { session } = useAuth();
   const uid = session?.user.id ?? '';
+  const { locked } = useAccess();
   const { data, error, loading } = useLoad(async () => {
     const current = must(
       await supabase.from('program_assignments').select('*, programs(*)').eq('user_id', uid).is('ended_at', null).maybeSingle(),
     ) as Current | null;
     const [workouts, sessions] = await Promise.all([
-      current
+      current?.programs
         ? supabase.from('workouts').select('*, workout_exercises(count)').eq('program_id', current.program_id).order('position')
         : Promise.resolve({ data: [], error: null }),
       supabase.from('workout_sessions').select('*').eq('user_id', uid).order('started_at', { ascending: false }).limit(20),
@@ -36,7 +40,9 @@ export function TrainTab() {
 
   return (
     <>
-      {current ? (
+      {current && !current.programs ? (
+        <Paywall feature="programs" items={locked.filter((i) => i.kind === 'program')} />
+      ) : current?.programs ? (
         <>
           <Card>
             <ThemedText type="subtitle">{current.programs.name}</ThemedText>

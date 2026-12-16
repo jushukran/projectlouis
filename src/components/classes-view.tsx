@@ -1,9 +1,11 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { AccessChips } from '@/components/paywall';
 import { ThemedText } from '@/components/themed-text';
 import { Badge, Button, Card, Chips, Empty, ErrorText, Field, Loading, Notice, Segmented } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
+import { PREMIUM_REFUSAL, useAccess } from '@/lib/access';
 import { useAuth } from '@/lib/auth';
 import { formatInZone, isHttpUrl, isoToZoned, openResource, zonedToIso, zoneLabel } from '@/lib/materials';
 import { supabase } from '@/lib/supabase';
@@ -16,6 +18,7 @@ const REFUSED: Record<string, string> = {
   canceled: 'That class was canceled.',
   not_found: 'That class is no longer on the schedule.',
   not_client: 'Only clients can book classes.',
+  premium_required: 'Booking this class is part of Premium. Ask your coach to unlock it.',
 };
 
 /** Upcoming classes: the team schedules and sees who booked; clients book and cancel (RPCs). */
@@ -23,6 +26,7 @@ export function ClassesView() {
   const { role, org } = useAuth();
   const team = role === 'owner' || role === 'staff';
   const tz = org?.timezone ?? 'UTC';
+  const { access } = useAccess();
   const [editing, setEditing] = useState<ClassSession | 'new' | null>(null);
   const [open, setOpen] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -103,6 +107,8 @@ export function ClassesView() {
                 <Badge label="Booked" tone="success" />
               ) : booked >= c.capacity ? (
                 <Badge label="Full" tone="warning" />
+              ) : c.access === 'premium' && (team ? org?.paywall : !access.classes) ? (
+                <Badge label="Premium" tone="info" />
               ) : null}
             </View>
             <ThemedText type="small">
@@ -160,7 +166,11 @@ export function ClassesView() {
                     />
                   )}
                 </>
-              ) : started || booked >= c.capacity ? null : (
+              ) : started || booked >= c.capacity ? null : c.access === 'premium' && !access.classes ? (
+                <ThemedText type="small" themeColor="textSecondary">
+                  {PREMIUM_REFUSAL}
+                </ThemedText>
+              ) : (
                 <Button title="Book" icon="calendar-check" onPress={() => call('book_class', c.id)} busy={busy === c.id} />
               )
             ) : null}
@@ -191,6 +201,7 @@ function ClassForm({ session, onDone }: { session: ClassSession | null; onDone: 
   const [where, setWhere] = useState<Where>(session?.location && !session.online_url ? 'place' : 'online');
   const [url, setUrl] = useState(session?.online_url ?? '');
   const [location, setLocation] = useState(session?.location ?? '');
+  const [classAccess, setClassAccess] = useState(session?.access ?? 'premium');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
 
@@ -224,6 +235,7 @@ function ClassForm({ session, onDone }: { session: ClassSession | null; onDone: 
     capacity: cap,
     online_url: where === 'online' ? url.trim() : null,
     location: where === 'place' ? location.trim() : null,
+    access: classAccess,
   };
 
   return (
@@ -242,6 +254,7 @@ function ClassForm({ session, onDone }: { session: ClassSession | null; onDone: 
       <ThemedText type="smallBold">Length</ThemedText>
       <Chips options={DURATIONS} value={duration} onChange={setDuration} />
       <Field label="Places" value={capacity} onChangeText={setCapacity} keyboardType="number-pad" maxLength={4} />
+      <AccessChips value={classAccess} onChange={setClassAccess} />
       <Segmented options={WHERE} value={where} onChange={setWhere} />
       {where === 'online' ? (
         <Field label="Meeting link" value={url} onChangeText={setUrl} autoCapitalize="none" keyboardType="url" placeholder="https://…" />
