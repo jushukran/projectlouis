@@ -84,7 +84,8 @@ fi
 # Every table in supabase/migrations. Add yours here as you create them.
 TABLES=(profiles organizations org_members org_invites org_subscriptions platform_settings client_profiles
         exercises programs workouts workout_exercises program_assignments workout_sessions set_logs
-        cycle_settings cycle_days cycle_guidance resources resource_shares classes class_bookings)
+        cycle_settings cycle_days cycle_guidance resources resource_shares classes class_bookings
+        goals body_metrics progress_photos check_ins messages)
 for t in "${TABLES[@]}"; do
   request GET "/rest/v1/$t?select=*&limit=1"
   if [[ "$STATUS" == 200 && "$BODY" == "[]" ]]; then
@@ -123,6 +124,12 @@ check_rpc log_cycle_day '{"p_day":"2026-01-01","p_flow":"light","p_symptoms":[],
 check_rpc seed_cycle_guidance '{}'
 check_rpc book_class '{"p_class":"00000000-0000-0000-0000-000000000000"}'
 check_rpc cancel_booking '{"p_class":"00000000-0000-0000-0000-000000000000"}'
+check_rpc log_body_metrics '{"p_day":"2026-01-01","p_weight_kg":60,"p_body_fat_pct":null,"p_waist_cm":null,"p_hips_cm":null,"p_chest_cm":null,"p_arm_cm":null,"p_thigh_cm":null}'
+check_rpc submit_check_in '{"p_energy":3,"p_sleep":3,"p_stress":3,"p_mood":3,"p_nutrition":3,"p_workouts":"all","p_note":null}'
+check_rpc reply_check_in '{"p_check_in":"00000000-0000-0000-0000-000000000000","p_reply":"x"}'
+check_rpc send_message '{"p_client":null,"p_body":"x"}'
+check_rpc client_flags '{}'
+check_rpc org_today '{}'
 check_rpc delete_my_account '{}'
 check_rpc set_org_subscription '{"p_customer":"cus_x","p_subscription":"sub_x","p_status":"active","p_trial_end":null,"p_period_end":null}'
 

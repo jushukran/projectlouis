@@ -7,6 +7,7 @@ import { GuidanceTab } from '@/components/guidance-tab';
 import { LibraryTab } from '@/components/library-tab';
 import { MeTab } from '@/components/me-tab';
 import { ProgramsTab } from '@/components/programs-tab';
+import { ProgressView } from '@/components/progress-view';
 import { SettingsTab } from '@/components/settings-tab';
 import { SubscriptionBanner } from '@/components/subscription';
 import { TeamTab } from '@/components/team-tab';
@@ -15,7 +16,7 @@ import { Screen, TabBar, type TabItem } from '@/components/ui';
 import { useTheme } from '@/hooks/use-theme';
 import { useAuth } from '@/lib/auth';
 
-type Tab = 'clients' | 'programs' | 'guidance' | 'library' | 'train' | 'cycle' | 'me' | 'team' | 'settings';
+type Tab = 'clients' | 'programs' | 'guidance' | 'library' | 'train' | 'cycle' | 'progress' | 'me' | 'team' | 'settings';
 
 const TEAM_TABS: readonly TabItem<Tab>[] = [
   { value: 'clients', label: 'Clients', icon: 'users' },
@@ -28,6 +29,7 @@ const TEAM_TABS: readonly TabItem<Tab>[] = [
 const CUSTOMER_TABS: readonly TabItem<Tab>[] = [
   { value: 'train', label: 'Train', icon: 'dumbbell' },
   { value: 'cycle', label: 'Cycle', icon: 'flower-2' },
+  { value: 'progress', label: 'Progress', icon: 'trending-up' },
   { value: 'library', label: 'Library', icon: 'library' },
   { value: 'me', label: 'Me', icon: 'circle-user' },
   { value: 'settings', label: 'Business', icon: 'building-2' },
@@ -36,7 +38,7 @@ const CUSTOMER_TABS: readonly TabItem<Tab>[] = [
 /** Home for every role: content switches by state with a bottom TabBar (not router tabs). */
 export default function Home() {
   const theme = useTheme();
-  const { role, org } = useAuth();
+  const { role, org, session } = useAuth();
   const [tab, setTab] = useState<Tab>(role === 'customer' ? 'me' : 'clients');
   const tabs = role === 'customer' ? CUSTOMER_TABS : TEAM_TABS;
 
@@ -56,6 +58,8 @@ export default function Home() {
             <LibraryTab />
           ) : tab === 'cycle' ? (
             <CycleTab />
+          ) : tab === 'progress' && session ? (
+            <ProgressView clientId={session.user.id} asClient />
           ) : tab === 'train' ? (
             <TrainTab />
           ) : tab === 'me' ? (

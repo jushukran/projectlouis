@@ -4,6 +4,7 @@ import { ClientCycle } from '@/components/client-cycle';
 import { ClientTraining } from '@/components/client-training';
 import { STATUS_TONE } from '@/components/clients-tab';
 import { IntakeSummary } from '@/components/intake-summary';
+import { ProgressView } from '@/components/progress-view';
 import { ThemedText } from '@/components/themed-text';
 import { Badge, Card, Empty, ErrorText, Loading, Screen } from '@/components/ui';
 import { onboardingStatus, STATUS_LABEL } from '@/lib/intake';
@@ -11,7 +12,7 @@ import { supabase } from '@/lib/supabase';
 import type { ClientProfile, OrgPerson } from '@/lib/types';
 import { must, useLoad } from '@/lib/use-load';
 
-/** One client's intake, cycle and training for the team, opened from the Clients tab or by URL (RLS: team of the client's business). */
+/** One client's progress, intake, cycle and training for the team, opened from the Clients tab or by URL (RLS: team of the client's business). */
 export default function ClientScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { data, error, loading, reload } = useLoad(async () => {
@@ -44,6 +45,7 @@ export default function ClientScreen() {
         </ThemedText>
         <Badge label={STATUS_LABEL[status]} tone={STATUS_TONE[status]} />
       </Card>
+      <ProgressView clientId={person.id} asClient={false} clientName={person.full_name || person.email} />
       {profile ? (
         <IntakeSummary profile={profile} forCoach />
       ) : (

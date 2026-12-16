@@ -416,3 +416,99 @@ export type ClassBooking = {
   user_id: string;
   created_at: string;
 };
+
+export type GoalMetric = 'weight' | 'body_fat' | 'waist' | 'lift' | 'habit' | 'custom';
+export type GoalStatus = 'active' | 'achieved' | 'dropped';
+
+/** A client's goal. The client writes their own; the team writes any client's. Values stored metric (kg, %, cm). */
+export type ClientGoal = {
+  id: string;
+  org_id: string;
+  user_id: string;
+  title: string;
+  metric: GoalMetric;
+  /** Only for custom goals. */
+  unit: string | null;
+  start_value: number | null;
+  target_value: number;
+  /** For lift / habit / custom; weight / body_fat / waist goals read the latest body_metrics row. */
+  current_value: number | null;
+  due_on: string | null;
+  status: GoalStatus;
+  /** Server-stamped. */
+  achieved_at: string | null;
+  created_by: string | null;
+  updated_at: string;
+  created_at: string;
+};
+
+/** One day of measurements (client's local date), stored metric. Written only by log_body_metrics. */
+export type BodyMetrics = {
+  id: string;
+  org_id: string;
+  user_id: string;
+  measured_on: string;
+  weight_kg: number | null;
+  body_fat_pct: number | null;
+  waist_cm: number | null;
+  hips_cm: number | null;
+  chest_cm: number | null;
+  arm_cm: number | null;
+  thigh_cm: number | null;
+  updated_at: string;
+  created_at: string;
+};
+
+export type PhotoPose = 'front' | 'side' | 'back' | 'other';
+
+/** A progress photo: private Storage object `<org_id>/<user_id>/<id>.<ext>`. The client writes; the team reads. */
+export type ProgressPhoto = {
+  id: string;
+  org_id: string;
+  user_id: string;
+  taken_on: string;
+  pose: PhotoPose;
+  file_path: string;
+  created_at: string;
+};
+
+export type WorkoutsDone = 'all' | 'most' | 'some' | 'none';
+
+/** One per client per week (week_start = Monday in organizations.timezone). submit_check_in / reply_check_in only. */
+export type CheckIn = {
+  id: string;
+  org_id: string;
+  user_id: string;
+  week_start: string;
+  energy: number;
+  sleep: number;
+  stress: number;
+  mood: number;
+  nutrition: number;
+  workouts: WorkoutsDone;
+  note: string | null;
+  coach_reply: string | null;
+  replied_by: string | null;
+  replied_at: string | null;
+  submitted_at: string;
+};
+
+/** A message in a client's thread (client_id). send_message only. */
+export type Message = {
+  id: string;
+  org_id: string;
+  client_id: string;
+  sender_id: string;
+  body: string;
+  created_at: string;
+};
+
+/** client_flags(): the facts behind the compliance flags, per client (team only). */
+export type ClientFlags = {
+  user_id: string;
+  last_check_in: string | null;
+  workouts_week: number;
+  has_program: boolean;
+  last_metric: string | null;
+  week_start: string;
+};

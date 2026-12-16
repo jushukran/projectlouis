@@ -163,8 +163,40 @@ begin
   perform pg_temp.try(format($q$delete from storage.objects where bucket_id = 'resources' and name = %L$q$, p->>'object'));
 end $$;
 
+-- Goals & monitoring (goals, metrics, photos + Storage, check-ins, messages). p holds the victim's ids.
+create function pg_temp.attack_monitoring(p jsonb) returns void language plpgsql as $$
+begin
+  perform pg_temp.try(format($q$update public.goals set title = 'pwned' where id = %L$q$, p->>'goal'));
+  perform pg_temp.try(format($q$delete from public.goals where id = %L$q$, p->>'goal'));
+  perform pg_temp.try(format($q$insert into public.goals (org_id, user_id, title, metric, target_value) values (%L, %L, 'pwned', 'habit', 3)$q$,
+                             p->>'org_id', p->>'client'));
+  perform pg_temp.try(format($q$update public.body_metrics set weight_kg = 99 where id = %L$q$, p->>'metric'));
+  perform pg_temp.try(format($q$delete from public.body_metrics where id = %L$q$, p->>'metric'));
+  perform pg_temp.try(format($q$insert into public.body_metrics (org_id, user_id, measured_on, weight_kg) values (%L, %L, current_date - 9, 50)$q$,
+                             p->>'org_id', p->>'client'));
+  perform pg_temp.try(format($q$update public.progress_photos set pose = 'back' where id = %L$q$, p->>'photo'));
+  perform pg_temp.try(format($q$delete from public.progress_photos where id = %L$q$, p->>'photo'));
+  perform pg_temp.try(format($q$insert into public.progress_photos (org_id, user_id, taken_on, pose, file_path)
+                               select %L, %L, current_date, 'side', %L || '/' || %L || '/' || g || '.jpg' from gen_random_uuid() g$q$,
+                             p->>'org_id', p->>'client', p->>'org_id', p->>'client'));
+  perform pg_temp.try(format($q$update public.check_ins set coach_reply = 'pwned', replied_at = now() where id = %L$q$, p->>'check_in'));
+  perform pg_temp.try(format($q$delete from public.check_ins where id = %L$q$, p->>'check_in'));
+  perform pg_temp.try(format($q$select public.reply_check_in(%L, 'pwned')$q$, p->>'check_in'));
+  perform pg_temp.try(format($q$update public.messages set body = 'pwned' where id = %L$q$, p->>'message'));
+  perform pg_temp.try(format($q$delete from public.messages where id = %L$q$, p->>'message'));
+  perform pg_temp.try(format($q$insert into public.messages (org_id, client_id, sender_id, body) values (%L, %L, auth.uid(), 'pwned')$q$,
+                             p->>'org_id', p->>'client'));
+  perform pg_temp.try(format($q$select public.send_message(%L, 'pwned')$q$, p->>'client'));
+  -- Storage: plant a file in the victim client's folder (with or without their photo id), rename or delete theirs.
+  perform pg_temp.try(format($q$insert into storage.objects (bucket_id, name) values ('progress-photos', %L)$q$,
+                             (p->>'org_id') || '/' || (p->>'client') || '/planted.jpg'));
+  perform pg_temp.try(format($q$update storage.objects set name = name || '.x' where bucket_id = 'progress-photos' and name = %L$q$, p->>'object'));
+  perform pg_temp.try(format($q$delete from storage.objects where bucket_id = 'progress-photos' and name = %L$q$, p->>'object'));
+end $$;
+
 grant execute on function pg_temp.foreign_rows(), pg_temp.try(text), pg_temp.attack(text, text, text, text),
-  pg_temp.attack_programs(jsonb), pg_temp.attack_cycle(jsonb), pg_temp.attack_materials(jsonb) to authenticated;
+  pg_temp.attack_programs(jsonb), pg_temp.attack_cycle(jsonb), pg_temp.attack_materials(jsonb),
+  pg_temp.attack_monitoring(jsonb) to authenticated;
 
 -- Program fixture in each business: the owner builds and assigns, the client logs one set of an open session.
 create temp table prog (org text primary key, ids jsonb);
@@ -264,6 +296,45 @@ select pg_temp.check((select count(*) from mat where (select count(*) from jsonb
   'fixture: both businesses have a published file in Storage and a class their client booked');
 create temp table objects_before as select bucket_id, name from storage.objects where bucket_id = 'resources';
 
+-- Monitoring fixture in each business: the owner sets the client a goal; the client logs metrics, a photo (with its
+-- Storage object), checks in and messages the coach.
+create temp table mon (org text primary key, ids jsonb);
+grant select, insert on mon to authenticated;
+do $$
+declare
+  o text;
+  v jsonb;
+  ph uuid;
+begin
+  foreach o in array array['a', 'b'] loop
+    perform pg_temp.act_as('owner@' || o || '.test');
+    set local role authenticated;
+    insert into public.goals (user_id, title, metric, start_value, target_value)
+    values (pg_temp.uid('cust@' || o || '.test'), 'Goal ' || o, 'weight', 70, 65)
+    returning jsonb_build_object('goal', id, 'org_id', org_id, 'client', user_id) into v;
+    reset role;
+    perform pg_temp.act_as('cust@' || o || '.test');
+    set local role authenticated;
+    if not (public.log_body_metrics(current_date - 1, 70, 25, null, null, null, null, null) ->> 'ok')::boolean then
+      raise exception 'FAIL: fixture log_body_metrics';
+    end if;
+    ph := gen_random_uuid();
+    insert into public.progress_photos (id, user_id, taken_on, pose, file_path)
+    values (ph, auth.uid(), current_date, 'front', public.current_org() || '/' || auth.uid() || '/' || ph || '.jpg');
+    insert into storage.objects (bucket_id, name) values ('progress-photos', public.current_org() || '/' || auth.uid() || '/' || ph || '.jpg');
+    v := v || jsonb_build_object('metric', (select id from public.body_metrics), 'photo', ph,
+                                 'object', public.current_org() || '/' || auth.uid() || '/' || ph || '.jpg',
+                                 'check_in', public.submit_check_in(3, 3, 3, 3, 3, 'most', 'ok') ->> 'id',
+                                 'message', public.send_message(null, 'Hello ' || o) ->> 'id');
+    insert into mon values (case o when 'a' then 'alpha' else 'beta' end, v);
+    reset role;
+  end loop;
+end $$;
+select pg_temp.check((select count(*) from mon where (select count(*) from jsonb_each_text(ids) where value is not null) = 8) = 2
+                 and (select count(*) from storage.objects where bucket_id = 'progress-photos') = 2,
+  'fixture: both businesses have a client goal, metrics, a photo in Storage, a check-in and a message');
+create temp table photos_before as select name from storage.objects where bucket_id = 'progress-photos';
+
 -- Victim targets, read as postgres.
 create temp table target (org text primary key, profile text, member text, invite text, org_id text);
 grant select on target to authenticated;
@@ -327,6 +398,11 @@ select pg_temp.check(public.booked_count(jsonb_populate_record(null::public.clas
                        jsonb_build_object('id', (select ids->>'class' from mat where org = 'beta'),
                                           'org_id', (select ids->>'org_id' from mat where org = 'beta')))) = 0,
   'booked_count on a forged row of another business counts 0');
+select pg_temp.check((select count(*) from public.goals) = 1 and (select count(*) from public.body_metrics) = 1
+                 and (select count(*) from public.progress_photos) = 1 and (select count(*) from public.check_ins) = 1
+                 and (select count(*) from public.messages) = 1
+                 and (select count(*) from storage.objects where bucket_id = 'progress-photos') = 1,
+  'a client sees their own goal, metrics, photo and its file, check-in and thread');
 reset role;
 
 select pg_temp.act_as('walkin@b.test');
@@ -348,6 +424,15 @@ select pg_temp.check((select count(*) from public.resources) + (select count(*) 
   'a pending member sees no resources, files or classes');
 select pg_temp.check(public.book_class((select (ids->>'class')::uuid from mat where org = 'beta')) ->> 'reason' = 'not_client',
   'a pending member can''t book a class');
+select pg_temp.check((select count(*) from public.goals) + (select count(*) from public.body_metrics)
+                   + (select count(*) from public.progress_photos) + (select count(*) from public.check_ins)
+                   + (select count(*) from public.messages) + (select count(*) from public.client_flags())
+                   + (select count(*) from storage.objects where bucket_id = 'progress-photos') = 0,
+  'a pending member sees no goals, metrics, photos, check-ins, messages or flags');
+select pg_temp.check(public.submit_check_in(3, 3, 3, 3, 3, 'all', null) ->> 'reason' = 'not_client'
+                 and public.log_body_metrics(current_date, 60, null, null, null, null, null, null) ->> 'reason' = 'not_client'
+                 and public.reply_check_in((select (ids->>'check_in')::uuid from mon where org = 'beta'), 'x') ->> 'reason' = 'not_team',
+  'a pending member can''t check in, log metrics or reply');
 reset role;
 
 -- One person in two businesses sees only the current one.
@@ -377,6 +462,11 @@ begin
     perform pg_temp.attack_programs((select ids from prog where org = t.org));
     perform pg_temp.attack_cycle((select ids from cyc where org = t.org));
     perform pg_temp.attack_materials((select ids from mat where org = t.org));
+    perform pg_temp.attack_monitoring((select ids from mon where org = t.org));
+    if exists (select 1 from storage.objects where bucket_id = 'progress-photos'
+                 and split_part(name, '/', 1) is distinct from public.current_org()::text) then
+      raise exception 'FAIL: % sees another business''s progress photos', e;
+    end if;
     if exists (select 1 from storage.objects where bucket_id = 'resources'
                  and split_part(name, '/', 1) is distinct from public.current_org()::text) then
       raise exception 'FAIL: % sees another business''s resource files', e;
@@ -392,6 +482,11 @@ begin
     perform pg_temp.attack_programs((select ids from prog where org = t.org));
     perform pg_temp.attack_cycle((select ids from cyc where org = t.org));
     perform pg_temp.attack_materials((select ids from mat where org = t.org));
+    perform pg_temp.attack_monitoring((select ids from mon where org = t.org));
+    if exists (select 1 from storage.objects where bucket_id = 'progress-photos'
+                 and split_part(name, '/', 1) is distinct from public.current_org()::text) then
+      raise exception 'FAIL: % sees another business''s progress photos', e;
+    end if;
     if exists (select 1 from storage.objects where bucket_id = 'resources'
                  and split_part(name, '/', 1) is distinct from public.current_org()::text) then
       raise exception 'FAIL: % sees another business''s resource files', e;
@@ -409,6 +504,9 @@ select pg_temp.check(not exists (select 1 from storage.objects where bucket_id =
 select pg_temp.check((select array_agg(name order by name) from storage.objects where bucket_id = 'resources')
                    = (select array_agg(name order by name) from objects_before),
   'nobody planted, renamed or deleted a file in another business''s resource folder');
+select pg_temp.check((select array_agg(name order by name) from storage.objects where bucket_id = 'progress-photos')
+                   = (select array_agg(name order by name) from photos_before),
+  'nobody planted, renamed or deleted a progress photo of another business');
 
 -- Positive control: the same attack by the victim's own owner does change things (the attack isn't a no-op).
 -- Rolled back, so later test files keep the fixture.
@@ -432,6 +530,13 @@ reset role;
 select pg_temp.check(not exists (select 1 from public.resources where id = (select (ids->>'resource')::uuid from mat where org = 'alpha'))
                  and not exists (select 1 from storage.objects where name = (select ids->>'object' from mat where org = 'alpha')),
   'positive control: alpha''s own owner can delete the resource and its file through the same calls');
+select pg_temp.act_as('owner@a.test');
+set role authenticated;
+select pg_temp.attack_monitoring((select ids from mon where org = 'alpha'));
+reset role;
+select pg_temp.check(not exists (select 1 from public.goals where id = (select (ids->>'goal')::uuid from mon where org = 'alpha'))
+                 and (select coach_reply = 'pwned' from public.check_ins where id = (select (ids->>'check_in')::uuid from mon where org = 'alpha')),
+  'positive control: alpha''s own owner can delete the goal and reply to the check-in through the same calls');
 select pg_temp.act_as('owner@a.test');
 set role authenticated;
 select pg_temp.attack((select profile from target where org = 'alpha'), (select member from target where org = 'alpha'),
