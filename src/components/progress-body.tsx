@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
-import { Badge, Button, Card, Chips, Empty, ErrorText, Field, Heading, Loading } from '@/components/ui';
+import { Badge, Button, Card, Chips, Empty, ErrorText, Field, Heading, Loading, Sheet } from '@/components/ui';
 import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useAuth } from '@/lib/auth';
@@ -61,22 +61,21 @@ export function GoalsView({ clientId, units }: { clientId: string; units: Units 
   if (loading && !data) return <Loading />;
   if (!data) return <ErrorText>{error}</ErrorText>;
 
-  if (editing) {
-    return (
-      <GoalForm
-        clientId={clientId}
-        units={units}
-        goal={editing === 'new' ? null : editing}
-        onDone={async () => {
-          setEditing(null);
-          await reload();
-        }}
-      />
-    );
-  }
-
   return (
     <>
+      <Sheet visible={!!editing} onClose={() => setEditing(null)} title={editing === 'new' ? 'Add a goal' : 'Edit goal'}>
+        {editing ? (
+          <GoalForm
+            clientId={clientId}
+            units={units}
+            goal={editing === 'new' ? null : editing}
+            onDone={async () => {
+              setEditing(null);
+              await reload();
+            }}
+          />
+        ) : null}
+      </Sheet>
       <Button title="Add a goal" icon="plus" onPress={() => setEditing('new')} />
       {data.goals.length ? (
         data.goals.map((g) => {

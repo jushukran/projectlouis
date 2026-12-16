@@ -4,7 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import { ClassesView } from '@/components/classes-view';
 import { AccessChips, Paywall } from '@/components/paywall';
 import { ThemedText } from '@/components/themed-text';
-import { Badge, Button, Card, Chips, Empty, ErrorText, Field, Icon, Loading, MultiChips, Segmented } from '@/components/ui';
+import { Badge, Button, Card, Chips, Empty, ErrorText, Field, Icon, Loading, MultiChips, Segmented, Sheet } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { useAccess } from '@/lib/access';
 import { useAuth } from '@/lib/auth';
@@ -66,23 +66,26 @@ function Library() {
   }
 
   if (loading && !data) return <Loading />;
-  if (editing) {
-    return (
-      <ResourceForm
-        resource={editing === 'new' ? null : editing}
-        onDone={() => {
-          setEditing(null);
-          reload();
-        }}
-      />
-    );
-  }
+  const sheet = (
+    <Sheet visible={!!editing} onClose={() => setEditing(null)} title={editing === 'new' ? 'Add to the library' : 'Edit item'}>
+      {editing ? (
+        <ResourceForm
+          resource={editing === 'new' ? null : editing}
+          onDone={() => {
+            setEditing(null);
+            reload();
+          }}
+        />
+      ) : null}
+    </Sheet>
+  );
   const items = (data ?? []).filter((r) => topic === 'any' || r.topics.includes(topic));
   // Premium previews: titles only (locked_content); RLS hides the rows and their files.
   const previews = topic === 'any' ? locked.filter((i) => i.kind === 'resource') : [];
 
   return (
     <>
+      {sheet}
       <ThemedText type="small" themeColor="textSecondary">
         {team ? 'Guides, recipes and replays you share with clients.' : 'Guides, recipes and replays from your coach.'}
       </ThemedText>

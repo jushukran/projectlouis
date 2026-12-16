@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { HealthView } from '@/components/health-view';
 import { ThemedText } from '@/components/themed-text';
-import { Badge, Button, Card, Chips, Empty, ErrorText, Field, Heading, Loading, Notice } from '@/components/ui';
+import { Badge, Button, Card, Chips, Empty, ErrorText, Field, Loading, Notice, Sheet } from '@/components/ui';
 import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import {
@@ -76,20 +76,21 @@ export function ActivityView({ clientId, asClient }: { clientId: string; asClien
   return (
     <>
       {asClient ? (
-        adding ? (
-          <ManualForm
-            units={units}
-            onDone={async (saved) => {
-              setAdding(false);
-              if (saved) await reload();
-            }}
-          />
-        ) : (
-          <>
-            <RecorderCard units={units} onSaved={reload} />
-            <Button title="Log an activity by hand" icon="plus" variant="secondary" onPress={() => setAdding(true)} />
-          </>
-        )
+        <>
+          <Sheet visible={adding} onClose={() => setAdding(false)} title="Log an activity">
+            {adding ? (
+              <ManualForm
+                units={units}
+                onDone={async (saved) => {
+                  setAdding(false);
+                  if (saved) await reload();
+                }}
+              />
+            ) : null}
+          </Sheet>
+          <RecorderCard units={units} onSaved={reload} />
+          <Button title="Log an activity by hand" icon="plus" variant="secondary" onPress={() => setAdding(true)} />
+        </>
       ) : null}
       <WeekTotals rows={rows} units={units} />
       <HealthView clientId={clientId} asClient={asClient} onSynced={reload} />
@@ -381,7 +382,6 @@ function ManualForm({ units, onDone }: { units: Units; onDone: (saved: boolean) 
 
   return (
     <Card>
-      <Heading>Log an activity</Heading>
       <Chips options={ACTIVITY_TYPES} value={type} onChange={setType} />
       <Chips options={DAYS} value={day} onChange={setDay} />
       <Field label="Start time" placeholder="07:30" value={time} onChangeText={setTime} keyboardType="numbers-and-punctuation" />

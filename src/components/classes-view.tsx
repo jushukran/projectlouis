@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { AccessChips } from '@/components/paywall';
 import { ThemedText } from '@/components/themed-text';
-import { Badge, Button, Card, Chips, Empty, ErrorText, Field, Loading, Notice, Segmented } from '@/components/ui';
+import { Badge, Button, Card, Chips, Empty, ErrorText, Field, Loading, Notice, Segmented, Sheet } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { PREMIUM_REFUSAL, useAccess } from '@/lib/access';
 import { useAuth } from '@/lib/auth';
@@ -65,22 +65,25 @@ export function ClassesView() {
   }
 
   if (loading && !data) return <Loading />;
-  if (editing) {
-    return (
-      <ClassForm
-        session={editing === 'new' ? null : editing}
-        onDone={() => {
-          setEditing(null);
-          reload();
-        }}
-      />
-    );
-  }
+  const sheet = (
+    <Sheet visible={!!editing} onClose={() => setEditing(null)} title={editing === 'new' ? 'Schedule a class' : 'Edit class'}>
+      {editing ? (
+        <ClassForm
+          session={editing === 'new' ? null : editing}
+          onDone={() => {
+            setEditing(null);
+            reload();
+          }}
+        />
+      ) : null}
+    </Sheet>
+  );
   const classes = data?.classes ?? [];
   const now = data?.now ?? 0;
 
   return (
     <>
+      {sheet}
       <ThemedText type="small" themeColor="textSecondary">
         {team ? 'Classes and webinars your clients can book.' : 'Book a place in a class or webinar.'} Times in{' '}
         {zoneLabel(new Date(now).toISOString(), tz)}.

@@ -5,7 +5,7 @@ import { StyleSheet, View } from 'react-native';
 import { TeamChallenges } from '@/components/challenges-view';
 import { ExerciseForm } from '@/components/exercise-form';
 import { ThemedText } from '@/components/themed-text';
-import { Badge, Button, Card, Chips, Empty, ErrorText, Field, Loading, Notice, Segmented } from '@/components/ui';
+import { Badge, Button, Card, Chips, Empty, ErrorText, Field, Loading, Notice, Segmented, Sheet } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { useAuth } from '@/lib/auth';
 import { labelsOf } from '@/lib/intake';
@@ -134,11 +134,12 @@ function ExerciseLibrary() {
 
   return (
     <>
-      {editing === 'new' ? (
-        <ExerciseForm exercise={null} onDone={() => (setEditing(null), reload())} />
-      ) : (
-        <Button title="New exercise" icon="plus" onPress={() => setEditing('new')} />
-      )}
+      <Sheet visible={!!editing} onClose={() => setEditing(null)} title={editing === 'new' ? 'New exercise' : 'Edit exercise'}>
+        {editing ? (
+          <ExerciseForm exercise={editing === 'new' ? null : editing} onDone={() => (setEditing(null), reload())} />
+        ) : null}
+      </Sheet>
+      <Button title="New exercise" icon="plus" onPress={() => setEditing('new')} />
       {role === 'owner' ? (
         <Button title="Add the starter library" icon="library" variant="secondary" onPress={seed} busy={seeding} />
       ) : null}
@@ -147,24 +148,20 @@ function ExerciseLibrary() {
       <Chips options={[{ value: 'all' as const, label: 'All' }, ...MUSCLES]} value={muscle} onChange={setMuscle} />
       <ErrorText>{error}</ErrorText>
       {rows.length ? (
-        rows.map((e) =>
-          editing !== 'new' && editing?.id === e.id ? (
-            <ExerciseForm key={e.id} exercise={e} onDone={() => (setEditing(null), reload())} />
-          ) : (
-            <Card key={e.id} onPress={() => setEditing(e)}>
-              <View style={styles.row}>
-                <ThemedText type="smallBold" style={styles.flex} numberOfLines={1}>
-                  {e.name}
-                </ThemedText>
-                {e.video_url ? <Badge label="Video" tone="info" /> : null}
-                {e.archived ? <Badge label="Archived" /> : null}
-              </View>
-              <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
-                {[...labelsOf(MUSCLES, e.muscles), ...labelsOf(EQUIPMENT, e.equipment)].join(' · ') || 'No tags'}
+        rows.map((e) => (
+          <Card key={e.id} onPress={() => setEditing(e)}>
+            <View style={styles.row}>
+              <ThemedText type="smallBold" style={styles.flex} numberOfLines={1}>
+                {e.name}
               </ThemedText>
-            </Card>
-          ),
-        )
+              {e.video_url ? <Badge label="Video" tone="info" /> : null}
+              {e.archived ? <Badge label="Archived" /> : null}
+            </View>
+            <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
+              {[...labelsOf(MUSCLES, e.muscles), ...labelsOf(EQUIPMENT, e.equipment)].join(' · ') || 'No tags'}
+            </ThemedText>
+          </Card>
+        ))
       ) : (
         <Empty icon="dumbbell">
           {data?.length ? 'No exercises match.' : 'Your library is empty. Add exercises, or the starter library.'}

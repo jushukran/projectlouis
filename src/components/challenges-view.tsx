@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
-import { Badge, Button, Card, Chips, Empty, ErrorText, Field, Loading, MultiChips, Notice, Segmented, type Tone } from '@/components/ui';
+import { Badge, Button, Card, Chips, Empty, ErrorText, Field, Loading, MultiChips, Notice, Segmented, Sheet, type Tone } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import {
   CHALLENGE_AUDIENCES,
@@ -200,48 +200,45 @@ export function TeamChallenges() {
 
   return (
     <>
-      {editing === 'new' ? (
-        <Card>
-          <ChallengeForm challenge={null} today={data.today} onDone={done} />
-        </Card>
-      ) : (
-        <Button title="New challenge" icon="plus" onPress={() => setEditing('new')} />
-      )}
+      <Sheet visible={!!editing} onClose={() => setEditing(null)} title={editing === 'new' ? 'New challenge' : 'Edit challenge'}>
+        {editing ? (
+          <Card>
+            <ChallengeForm challenge={editing === 'new' ? null : editing} today={data.today} onDone={done} />
+          </Card>
+        ) : null}
+      </Sheet>
+      <Button title="New challenge" icon="plus" onPress={() => setEditing('new')} />
       {data.rows.length ? (
         data.rows.map((c) => {
           const status = challengeStatus(c, data.today);
           const n = c.challenge_participants[0]?.count ?? 0;
           return (
             <Card key={c.id}>
-              {editing !== 'new' && editing?.id === c.id ? (
-                <ChallengeForm challenge={c} today={data.today} onDone={done} />
-              ) : (
-                <>
-                  <View style={styles.row}>
-                    <ThemedText type="smallBold" style={styles.flex} numberOfLines={2}>
-                      {c.title}
-                    </ThemedText>
-                    <Badge label={STATUS_LABEL[status]} tone={STATUS_TONE[status]} />
-                  </View>
-                  <ThemedText type="small" themeColor="textSecondary">
-                    {[metricOf(c.metric).label, dates(c), `${n} joined`].join(' · ')}
+              <>
+                <View style={styles.row}>
+                  <ThemedText type="smallBold" style={styles.flex} numberOfLines={2}>
+                    {c.title}
                   </ThemedText>
-                  <View style={styles.row}>
-                    <View style={styles.flex}>
-                      <Button title="Edit" icon="pencil" variant="secondary" onPress={() => setEditing(c)} />
-                    </View>
-                    <View style={styles.flex}>
-                      <Button
-                        title={open === c.id ? 'Hide' : 'Leaderboard'}
-                        icon="trophy"
-                        variant="secondary"
-                        onPress={() => setOpen(open === c.id ? null : c.id)}
-                      />
-                    </View>
+                  <Badge label={STATUS_LABEL[status]} tone={STATUS_TONE[status]} />
+                </View>
+                <ThemedText type="small" themeColor="textSecondary">
+                  {[metricOf(c.metric).label, dates(c), `${n} joined`].join(' · ')}
+                </ThemedText>
+                <View style={styles.row}>
+                  <View style={styles.flex}>
+                    <Button title="Edit" icon="pencil" variant="secondary" onPress={() => setEditing(c)} />
                   </View>
-                  {open === c.id ? <Leaderboard challenge={c} /> : null}
-                </>
-              )}
+                  <View style={styles.flex}>
+                    <Button
+                      title={open === c.id ? 'Hide' : 'Leaderboard'}
+                      icon="trophy"
+                      variant="secondary"
+                      onPress={() => setOpen(open === c.id ? null : c.id)}
+                    />
+                  </View>
+                </View>
+                {open === c.id ? <Leaderboard challenge={c} /> : null}
+              </>
             </Card>
           );
         })

@@ -1,9 +1,9 @@
 import { useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
-import { Button, Card, Chips, Field, Icon, MultiChips, Notice, type IconName } from '@/components/ui';
-import { Radius, Spacing } from '@/constants/theme';
+import { Button, Card, Chips, Field, Icon, MultiChips, Notice, Sheet, type IconName } from '@/components/ui';
+import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import {
   addDays,
@@ -186,7 +186,6 @@ export function LogDaySheet({
   onClose: () => void;
   onSaved: () => void;
 }) {
-  const theme = useTheme();
   const [flow, setFlow] = useState<Flow | null>(existing?.flow ?? null);
   const [symptoms, setSymptoms] = useState<Symptom[]>(existing?.symptoms ?? []);
   const [mucus, setMucus] = useState<Mucus | null>(existing?.mucus ?? null);
@@ -221,44 +220,36 @@ export function LogDaySheet({
   const toggle = <T,>(set: (v: T | null) => void, current: T | null) => (v: T) => set(v === current ? null : v);
 
   return (
-    <Modal transparent animationType="slide" onRequestClose={onClose}>
-      <Pressable style={[styles.overlay, { backgroundColor: 'rgba(0,0,0,0.4)' }]} onPress={onClose} accessibilityLabel="Close" />
-      <View style={[styles.sheet, { backgroundColor: theme.background }]}>
-        <ScrollView contentContainerStyle={styles.sheetBody} keyboardShouldPersistTaps="handled">
-          <View style={styles.monthRow}>
-            <ThemedText type="subtitle">{day === today ? 'Today' : dayLabel(day, { weekday: 'long', month: 'short', day: 'numeric' })}</ThemedText>
-            <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} hitSlop={12}>
-              <Icon name="x" />
-            </Pressable>
-          </View>
-          <ThemedText style={styles.label}>Period</ThemedText>
-          <Chips options={FLOWS} value={flow} onChange={toggle(setFlow, flow)} />
-          <ThemedText style={styles.label}>How you feel</ThemedText>
-          <MultiChips options={SYMPTOMS} value={symptoms} onChange={setSymptoms} />
-          {signs ? (
-            <>
-              <ThemedText style={styles.label}>Cervical mucus</ThemedText>
-              <Chips options={MUCUS} value={mucus} onChange={toggle(setMucus, mucus)} />
-              <ThemedText style={styles.label}>LH test</ThemedText>
-              <Chips options={LH_TESTS} value={lh} onChange={toggle(setLh, lh)} />
-              <Field
-                label="Basal body temperature (°C)"
-                value={bbt}
-                onChangeText={setBbt}
-                keyboardType="decimal-pad"
-                placeholder="36.45"
-                maxLength={5}
-              />
-            </>
-          ) : (
-            <Button title="Add ovulation signs" icon="thermometer" variant="secondary" onPress={() => setSigns(true)} />
-          )}
-          <Notice tone="warning">{note}</Notice>
-          <Button title="Save" icon="check" onPress={() => save()} busy={busy} />
-          {existing ? <Button title="Clear this day" variant="secondary" onPress={() => save(true)} disabled={busy} /> : null}
-        </ScrollView>
-      </View>
-    </Modal>
+    <Sheet
+      visible
+      onClose={onClose}
+      title={day === today ? 'Today' : dayLabel(day, { weekday: 'long', month: 'short', day: 'numeric' })}>
+      <ThemedText style={styles.label}>Period</ThemedText>
+      <Chips options={FLOWS} value={flow} onChange={toggle(setFlow, flow)} />
+      <ThemedText style={styles.label}>How you feel</ThemedText>
+      <MultiChips options={SYMPTOMS} value={symptoms} onChange={setSymptoms} />
+      {signs ? (
+        <>
+          <ThemedText style={styles.label}>Cervical mucus</ThemedText>
+          <Chips options={MUCUS} value={mucus} onChange={toggle(setMucus, mucus)} />
+          <ThemedText style={styles.label}>LH test</ThemedText>
+          <Chips options={LH_TESTS} value={lh} onChange={toggle(setLh, lh)} />
+          <Field
+            label="Basal body temperature (°C)"
+            value={bbt}
+            onChangeText={setBbt}
+            keyboardType="decimal-pad"
+            placeholder="36.45"
+            maxLength={5}
+          />
+        </>
+      ) : (
+        <Button title="Add ovulation signs" icon="thermometer" variant="secondary" onPress={() => setSigns(true)} />
+      )}
+      <Notice tone="warning">{note}</Notice>
+      <Button title="Save" icon="check" onPress={() => save()} busy={busy} />
+      {existing ? <Button title="Clear this day" variant="secondary" onPress={() => save(true)} disabled={busy} /> : null}
+    </Sheet>
   );
 }
 
@@ -324,19 +315,5 @@ const styles = StyleSheet.create({
   logDot: { width: 5, height: 5, borderRadius: 3 },
   legend: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.three, marginTop: Spacing.one },
   swatch: { width: 12, height: 12, borderRadius: 6 },
-  overlay: { flex: 1 },
-  sheet: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
-    maxHeight: '90%',
-    borderTopLeftRadius: Radius.lg,
-    borderTopRightRadius: Radius.lg,
-    width: '100%',
-    maxWidth: 800,
-    alignSelf: 'center',
-  },
-  sheetBody: { padding: Spacing.three, gap: 12, paddingBottom: Spacing.five },
   label: { fontSize: 14, lineHeight: 20, fontWeight: 600 },
 });

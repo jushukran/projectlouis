@@ -4,6 +4,8 @@ import { BlurView } from 'expo-blur';
 import {
   AccessibilityInfo,
   ActivityIndicator,
+  KeyboardAvoidingView,
+  Modal,
   Platform,
   Pressable,
   RefreshControl,
@@ -19,6 +21,7 @@ import Animated, {
   Easing,
   FadeIn,
   FadeInDown,
+  SlideInDown,
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
@@ -390,6 +393,62 @@ const TAB_BAR_HEIGHT = 56;
 const SEG_PAD = 4;
 const SEG_GAP = 4;
 
+const SHEET_IN = SlideInDown.springify().damping(20).stiffness(180).mass(0.8);
+
+/**
+ * A slide-up sheet for forms over the current screen: a backdrop tap, the close button or Android back closes it.
+ * One spring on enter (Reanimated, UI thread on native); the backdrop is the Modal's own fade.
+ */
+export function Sheet({
+  visible,
+  onClose,
+  title,
+  children,
+}: PropsWithChildren<{ visible: boolean; onClose: () => void; title: string }>) {
+  const theme = useTheme();
+  const insets = useSafeAreaInsets();
+  return (
+    <Modal transparent visible={visible} animationType="fade" onRequestClose={onClose} statusBarTranslucent>
+      <View style={styles.sheetRoot}>
+        <Pressable accessibilityLabel="Close" style={[StyleSheet.absoluteFill, styles.backdrop]} onPress={onClose} />
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          style={styles.sheetWrap}
+          pointerEvents="box-none">
+          <Animated.View
+            entering={SHEET_IN}
+            accessibilityViewIsModal
+            style={[
+              styles.sheet,
+              {
+                marginTop: insets.top + Spacing.five,
+                backgroundColor: theme.background,
+                borderColor: theme.glassEdge,
+                boxShadow: `inset 0 1px 0 ${theme.glassHighlight}, 0 -8px 32px rgba(10, 25, 21, 0.25)`,
+                backgroundImage: GLASS_SHEEN,
+              },
+            ]}>
+            <View style={[styles.sheetHandle, { backgroundColor: theme.backgroundSelected }]} />
+            <View style={styles.sheetHead}>
+              <ThemedText type="subtitle" style={styles.flex} numberOfLines={1}>
+                {title}
+              </ThemedText>
+              <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} hitSlop={12}>
+                <Icon name="x" />
+              </Pressable>
+            </View>
+            <ScrollView
+              contentContainerStyle={[styles.sheetBody, { paddingBottom: Math.max(insets.bottom, Spacing.three) + Spacing.three }]}
+              keyboardShouldPersistTaps="handled">
+              {children}
+            </ScrollView>
+          </Animated.View>
+        </KeyboardAvoidingView>
+      </View>
+    </Modal>
+  );
+}
+
 export type Tone = 'neutral' | 'info' | 'success' | 'warning' | 'danger';
 
 function useTone(tone: Tone) {
@@ -645,6 +704,27 @@ const styles = StyleSheet.create({
   segmented: { flexDirection: 'row', borderRadius: Radius.pill, borderWidth: StyleSheet.hairlineWidth, padding: SEG_PAD, gap: SEG_GAP },
   segmentPill: { position: 'absolute', top: SEG_PAD, bottom: SEG_PAD, left: SEG_PAD, borderRadius: Radius.pill },
   segment: { flex: 1, borderRadius: Radius.pill, paddingVertical: 9, paddingHorizontal: 4, alignItems: 'center' },
+  sheetRoot: { flex: 1, justifyContent: 'flex-end' },
+  backdrop: { backgroundColor: 'rgba(10, 25, 21, 0.45)' },
+  sheetWrap: { maxHeight: '100%', width: '100%', maxWidth: MaxContentWidth, alignSelf: 'center' },
+  sheet: {
+    borderTopLeftRadius: Radius.lg,
+    borderTopRightRadius: Radius.lg,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderBottomWidth: 0,
+    overflow: 'hidden',
+    flexShrink: 1,
+  },
+  sheetHandle: { alignSelf: 'center', width: 40, height: 5, borderRadius: 3, marginTop: 8 },
+  sheetHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.two,
+    paddingHorizontal: Spacing.three,
+    paddingTop: Spacing.two,
+    paddingBottom: Spacing.one,
+  },
+  sheetBody: { padding: Spacing.three, gap: 12 },
   badge: {
     flexDirection: 'row',
     alignItems: 'center',
