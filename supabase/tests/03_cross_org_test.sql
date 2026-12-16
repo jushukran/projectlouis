@@ -230,9 +230,26 @@ begin
   perform pg_temp.try(format($q$delete from public.client_entitlements where id = %L$q$, p->>'entitlement'));
 end $$;
 
+-- Activities (activity, its route, the sharing switch) aimed at the victim's client.
+create function pg_temp.attack_activities(p jsonb) returns void language plpgsql as $$
+begin
+  perform pg_temp.try(format($q$insert into public.activities (org_id, user_id, type, source, started_at, duration_s)
+                                values (%L, %L, 'run', 'manual', now() - interval '1 hour', 600)$q$, p->>'org_id', p->>'client'));
+  perform pg_temp.try(format($q$update public.activities set distance_m = 1 where id = %L$q$, p->>'activity'));
+  perform pg_temp.try(format($q$insert into public.activity_routes (org_id, activity_id, polyline) values (%L, %L, '??')$q$,
+                             p->>'org_id', p->>'activity'));
+  perform pg_temp.try(format($q$update public.activity_routes set polyline = '??' where id = %L$q$, p->>'route'));
+  perform pg_temp.try(format($q$update public.activity_settings set share_routes = false where id = %L$q$, p->>'settings'));
+  perform pg_temp.try(format($q$delete from public.activity_routes where id = %L$q$, p->>'route'));
+  perform pg_temp.try(format($q$delete from public.activity_settings where id = %L$q$, p->>'settings'));
+  perform pg_temp.try(format($q$select public.delete_activity(%L)$q$, p->>'activity'));
+  perform pg_temp.try(format($q$delete from public.activities where id = %L$q$, p->>'activity'));
+end $$;
+
 grant execute on function pg_temp.foreign_rows(), pg_temp.try(text), pg_temp.attack(text, text, text, text),
   pg_temp.attack_programs(jsonb), pg_temp.attack_cycle(jsonb), pg_temp.attack_materials(jsonb),
-  pg_temp.attack_monitoring(jsonb), pg_temp.attack_challenges(jsonb), pg_temp.attack_freemium(jsonb) to authenticated;
+  pg_temp.attack_monitoring(jsonb), pg_temp.attack_challenges(jsonb), pg_temp.attack_freemium(jsonb),
+  pg_temp.attack_activities(jsonb) to authenticated;
 
 -- Program fixture in each business: the owner builds and assigns, the client logs one set of an open session.
 create temp table prog (org text primary key, ids jsonb);
@@ -428,6 +445,32 @@ end $$;
 select pg_temp.check((select count(*) from frm where (select count(*) from jsonb_each_text(ids) where value is not null) = 3) = 2,
   'fixture: both businesses have the paywall on and a comped client');
 
+-- Activity fixture in each business: the client records a GPS run with its route and shares routes.
+create temp table act (org text primary key, ids jsonb);
+grant select, insert on act to authenticated;
+do $$
+declare
+  o text;
+  r jsonb;
+begin
+  foreach o in array array['a', 'b'] loop
+    perform pg_temp.act_as('cust@' || o || '.test');
+    set local role authenticated;
+    r := public.log_activity('run', 'gps', now() - interval '1 hour', 1800, 5000, null, '_p~iF~ps|U_ulLnnqC');
+    if not ((r ->> 'ok')::boolean and (public.set_activity_sharing(true) ->> 'ok')::boolean) then
+      raise exception 'FAIL: fixture activity %', r;
+    end if;
+    insert into act select case o when 'a' then 'alpha' else 'beta' end,
+                           jsonb_build_object('activity', a.id, 'client', a.user_id, 'org_id', a.org_id,
+                                              'route', (select id from public.activity_routes),
+                                              'settings', (select id from public.activity_settings))
+      from public.activities a;
+    reset role;
+  end loop;
+end $$;
+select pg_temp.check((select count(*) from act where (select count(*) from jsonb_each_text(ids) where value is not null) = 5) = 2,
+  'fixture: both businesses have a client''s GPS activity with a shared route');
+
 -- Victim targets, read as postgres.
 create temp table target (org text primary key, profile text, member text, invite text, org_id text);
 grant select on target to authenticated;
@@ -502,9 +545,16 @@ select pg_temp.check((select count(*) from public.challenges) = 1 and (select co
   'a client sees their challenge and its leaderboard, and no leaderboard of another business''s challenge');
 select pg_temp.check((select count(*) from public.client_entitlements) = 1 and (public.my_access() ->> 'library')::boolean,
   'a comped client sees their own entitlement and has access in their business');
+select pg_temp.check((select count(*) from public.activities) = 1 and (select count(*) from public.activity_routes) = 1
+                 and (select count(*) from public.activity_settings) = 1
+                 and public.delete_activity((select (ids->>'activity')::uuid from act where org = 'beta')) ->> 'reason' = 'not_found',
+  'a client sees their own activity, route and setting, and can''t delete another business''s activity');
 reset role;
 select pg_temp.act_as('owner@a.test');
 set role authenticated;
+select pg_temp.check((select count(*) from public.activities) = 1 and (select count(*) from public.activity_routes) = 1
+                 and not exists (select 1 from public.activities where id = (select (ids->>'activity')::uuid from act where org = 'beta')),
+  'an owner sees their own client''s activity and shared route, none of another business');
 select pg_temp.check(not exists (select 1 from public.challenge_leaderboard((select (ids->>'challenge')::uuid from chal where org = 'beta'))),
   'an owner reads no leaderboard of another business''s challenge');
 reset role;
@@ -546,6 +596,12 @@ select pg_temp.check((select count(*) from public.client_entitlements) + (select
                  and public.comp_client((select (ids->>'client')::uuid from frm where org = 'beta'), 'premium', null) ->> 'reason' = 'owner_only'
                  and public.set_paywall(false) ->> 'reason' = 'owner_only',
   'a pending member sees no entitlements or locked content and can''t comp or switch the paywall');
+select pg_temp.check((select count(*) from public.activities) + (select count(*) from public.activity_routes)
+                   + (select count(*) from public.activity_settings) = 0
+                 and public.log_activity('run', 'manual', now() - interval '1 hour', 600, null, null, null) ->> 'reason' = 'not_client'
+                 and public.set_activity_sharing(true) ->> 'reason' = 'not_client'
+                 and public.delete_activity((select (ids->>'activity')::uuid from act where org = 'beta')) ->> 'reason' = 'not_client',
+  'a pending member sees no activities and can''t log, share or delete one');
 reset role;
 
 -- One person in two businesses sees only the current one.
@@ -578,6 +634,7 @@ begin
     perform pg_temp.attack_monitoring((select ids from mon where org = t.org));
     perform pg_temp.attack_challenges((select ids from chal where org = t.org));
     perform pg_temp.attack_freemium((select ids from frm where org = t.org));
+    perform pg_temp.attack_activities((select ids from act where org = t.org));
     if exists (select 1 from storage.objects where bucket_id = 'progress-photos'
                  and split_part(name, '/', 1) is distinct from public.current_org()::text) then
       raise exception 'FAIL: % sees another business''s progress photos', e;
@@ -600,6 +657,7 @@ begin
     perform pg_temp.attack_monitoring((select ids from mon where org = t.org));
     perform pg_temp.attack_challenges((select ids from chal where org = t.org));
     perform pg_temp.attack_freemium((select ids from frm where org = t.org));
+    perform pg_temp.attack_activities((select ids from act where org = t.org));
     if exists (select 1 from storage.objects where bucket_id = 'progress-photos'
                  and split_part(name, '/', 1) is distinct from public.current_org()::text) then
       raise exception 'FAIL: % sees another business''s progress photos', e;
@@ -673,6 +731,13 @@ reset role;
 select pg_temp.check(not exists (select 1 from public.client_entitlements where id = (select (ids->>'entitlement')::uuid from frm where org = 'alpha'))
                  and exists (select 1 from public.client_entitlements where org_id = pg_temp.org('alpha') and feature = 'library' and expires_at is null),
   'positive control: alpha''s own owner can comp and end comps through the same calls');
+select pg_temp.act_as('cust@a.test');
+set role authenticated;
+select pg_temp.attack_activities((select ids from act where org = 'alpha'));
+reset role;
+select pg_temp.check(not exists (select 1 from public.activities where id = (select (ids->>'activity')::uuid from act where org = 'alpha'))
+                 and not exists (select 1 from public.activity_routes where id = (select (ids->>'route')::uuid from act where org = 'alpha')),
+  'positive control: alpha''s own client can delete the activity and its route through the same calls');
 select pg_temp.act_as('owner@a.test');
 set role authenticated;
 select pg_temp.attack((select profile from target where org = 'alpha'), (select member from target where org = 'alpha'),
@@ -685,5 +750,8 @@ rollback;
 -- Later files start with the paywall off and no comps.
 update public.organizations set paywall = false where paywall;
 delete from public.client_entitlements where source = 'comp';
+-- …and no activities or sharing switches.
+delete from public.activities where org_id is not null;
+delete from public.activity_settings where org_id is not null;
 
 \echo 'ALL CROSS-ORG CHECKS PASSED'

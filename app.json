@@ -50,6 +50,16 @@
           "microphonePermission": false
         }
       ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Embody records your route while you run, walk or ride.",
+          "locationAlwaysAndWhenInUsePermission": "Embody keeps recording your route when the screen is off, until you finish the activity.",
+          "isIosBackgroundLocationEnabled": true,
+          "isAndroidBackgroundLocationEnabled": true,
+          "isAndroidForegroundServiceEnabled": true
+        }
+      ],
       "@react-native-vector-icons/lucide"
     ],
     "experiments": {

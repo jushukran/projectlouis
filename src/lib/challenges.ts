@@ -7,9 +7,12 @@ export const METRICS: readonly { value: ChallengeMetric; label: string; unit: re
   { value: 'workouts', label: 'Workouts completed', unit: ['workout', 'workouts'] },
   { value: 'check_ins', label: 'Check-ins submitted', unit: ['check-in', 'check-ins'] },
   { value: 'habit', label: 'Daily habit', unit: ['day', 'days'] },
+  { value: 'distance', label: 'Distance (activities)', unit: ['km', 'km'] },
 ];
 
 export function scoreLabel(metric: ChallengeMetric, n: number) {
+  // distance scores are metres.
+  if (metric === 'distance') return `${(n / 1000).toFixed(1)} km`;
   const unit = METRICS.find((m) => m.value === metric)!.unit;
   return `${n} ${unit[n === 1 ? 0 : 1]}`;
 }

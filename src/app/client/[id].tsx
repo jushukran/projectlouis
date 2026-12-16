@@ -1,5 +1,6 @@
 import { useLocalSearchParams } from 'expo-router';
 
+import { ActivityView } from '@/components/activity-view';
 import { ClientCycle } from '@/components/client-cycle';
 import { ClientPremium } from '@/components/client-premium';
 import { ClientTraining } from '@/components/client-training';
@@ -7,7 +8,7 @@ import { STATUS_TONE } from '@/components/clients-tab';
 import { IntakeSummary } from '@/components/intake-summary';
 import { ProgressView } from '@/components/progress-view';
 import { ThemedText } from '@/components/themed-text';
-import { Badge, Card, Empty, ErrorText, Loading, Screen } from '@/components/ui';
+import { Badge, Card, Empty, ErrorText, Heading, Loading, Screen } from '@/components/ui';
 import { onboardingStatus, STATUS_LABEL } from '@/lib/intake';
 import { supabase } from '@/lib/supabase';
 import type { ClientProfile, OrgPerson } from '@/lib/types';
@@ -54,6 +55,8 @@ export default function ClientScreen() {
       )}
       <ClientCycle clientId={person.id} />
       <ClientTraining clientId={person.id} />
+      <Heading>Activity</Heading>
+      <ActivityView clientId={person.id} asClient={false} />
       <ClientPremium clientId={person.id} />
     </Screen>
   );

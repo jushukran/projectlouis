@@ -10,6 +10,8 @@ import { Brand, Spacing } from '@/constants/theme';
 import { useStackOptions } from '@/hooks/use-stack-options';
 import { AuthProvider, useActiveOrg, useAuth } from '@/lib/auth';
 import { brandPalette } from '@/lib/brand';
+// Defines the background GPS task at module load (a background launch mounts no screens).
+import '@/lib/recorder';
 import { supabaseConfigured } from '@/lib/supabase';
 import type { Organization } from '@/lib/types';
 

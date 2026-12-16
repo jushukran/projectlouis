@@ -519,7 +519,7 @@ export type ClientFlags = {
   week_start: string;
 };
 
-export type ChallengeMetric = 'workouts' | 'check_ins' | 'habit';
+export type ChallengeMetric = 'workouts' | 'check_ins' | 'habit' | 'distance';
 export type ChallengeAudience = 'draft' | 'all' | 'selected';
 
 /** A group challenge; dates are local dates in organizations.timezone (inclusive). Ended = ends_on before today. */
@@ -596,4 +596,40 @@ export type LockedItem = {
   detail: string | null;
   phase: CyclePhase | null;
   topic: string | null;
+};
+
+// ───────────────────────── Activity tracking (phase 7) ─────────────────────────
+
+export type ActivityType = 'run' | 'walk' | 'hike' | 'ride' | 'swim' | 'yoga' | 'strength' | 'other';
+export type ActivitySource = 'manual' | 'gps';
+
+/** One session of a client (log_activity / delete_activity only). started_at is the device's, validated by the server. */
+export type Activity = {
+  id: string;
+  org_id: string;
+  user_id: string;
+  type: ActivityType;
+  source: ActivitySource;
+  started_at: string;
+  duration_s: number;
+  distance_m: number | null;
+  note: string | null;
+  created_at: string;
+};
+
+/** The track of a gps activity (encoded polyline, precision 5). The team reads it only while the client shares routes. */
+export type ActivityRoute = {
+  id: string;
+  org_id: string;
+  activity_id: string;
+  polyline: string;
+};
+
+/** set_activity_sharing only. No row = routes not shared. */
+export type ActivitySettings = {
+  id: string;
+  org_id: string;
+  user_id: string;
+  share_routes: boolean;
+  updated_at: string;
 };

@@ -1,9 +1,11 @@
 import { router } from 'expo-router';
+import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { ActivityView } from '@/components/activity-view';
 import { Paywall } from '@/components/paywall';
 import { ThemedText } from '@/components/themed-text';
-import { Badge, Card, Empty, ErrorText, Heading, Loading } from '@/components/ui';
+import { Badge, Card, Empty, ErrorText, Heading, Loading, Segmented } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { useAccess } from '@/lib/access';
 import { useAuth } from '@/lib/auth';
@@ -16,8 +18,27 @@ import { must, useLoad } from '@/lib/use-load';
 type Current = ProgramAssignment & { programs: Program | null };
 type WorkoutRow = Workout & { workout_exercises: { count: number }[] };
 
-/** A client's current program: its workouts (→ /workout/[id] to log) and their recent sessions. RLS: own rows only. */
+/** The client's Train tab: their program's workouts, or their activities (GPS recording and manual log). */
 export function TrainTab() {
+  const { session } = useAuth();
+  const [section, setSection] = useState<'workouts' | 'activity'>('workouts');
+  return (
+    <>
+      <Segmented
+        options={[
+          { value: 'workouts', label: 'Workouts' },
+          { value: 'activity', label: 'Activity' },
+        ]}
+        value={section}
+        onChange={setSection}
+      />
+      {section === 'workouts' ? <Workouts /> : session ? <ActivityView clientId={session.user.id} asClient /> : null}
+    </>
+  );
+}
+
+/** A client's current program: its workouts (→ /workout/[id] to log) and their recent sessions. RLS: own rows only. */
+function Workouts() {
   const { session } = useAuth();
   const uid = session?.user.id ?? '';
   const { locked } = useAccess();
