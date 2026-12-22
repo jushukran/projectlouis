@@ -8,6 +8,11 @@
 #       EXPO_PUBLIC_SUPABASE_KEY   the PUBLISHABLE key (sb_publishable_…); it ships inside the site anyway
 #       EXPO_PUBLIC_SUBSCRIPTIONS  optional: on
 #       EXPO_PUBLIC_HOME_ORG       optional: the one business's link slug (standalone app)
+# If a `preview` branch exists it is published beside the app at https://<owner>.github.io/<repo>/preview/, but only
+# when main's scripts/preview-guard.sh finds visual changes alone. After pushing preview, publish it with
+#   gh workflow run deploy-web.yml --ref main
+# (always run from main: the github-pages environment accepts nothing else).
+#
 # The sub-path comes from expo.experiments.baseUrl in app.json; keep it equal to "/<repo name>".
 name: Deploy web app
 
@@ -26,7 +31,52 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Runs the preview branch's code, so it gets no Pages rights and no shared cache. If it fails, main still ships.
+  preview:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      built: ${{ steps.done.outputs.built }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+      - id: branch
+        run: if git rev-parse -q --verify origin/preview >/dev/null; then echo "exists=true" >> "$GITHUB_OUTPUT"; fi
+      - if: steps.branch.outputs.exists == 'true'
+        run: scripts/preview-guard.sh origin/main origin/preview && git checkout -q --detach origin/preview
+      - if: steps.branch.outputs.exists == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - if: steps.branch.outputs.exists == 'true'
+        env:
+          URL: ${{ vars.EXPO_PUBLIC_SUPABASE_URL }}
+          KEY: ${{ vars.EXPO_PUBLIC_SUPABASE_KEY }}
+          SUBS: ${{ vars.EXPO_PUBLIC_SUBSCRIPTIONS }}
+          HOME_ORG: ${{ vars.EXPO_PUBLIC_HOME_ORG }}
+        run: |
+          npm ci
+          printf 'EXPO_PUBLIC_SUPABASE_URL=%s\nEXPO_PUBLIC_SUPABASE_KEY=%s\nEXPO_PUBLIC_SUBSCRIPTIONS=%s\nEXPO_PUBLIC_HOME_ORG=%s\n' "$URL" "$KEY" "${SUBS:-off}" "$HOME_ORG" > .env
+          jq '.expo.experiments.baseUrl += "/preview"' app.json > app.tmp && mv app.tmp app.json
+          npx expo export -p web
+      - if: steps.branch.outputs.exists == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: preview-dist
+          path: dist
+          if-no-files-found: error
+          retention-days: 3
+      - id: done
+        if: steps.branch.outputs.exists == 'true'
+        run: echo "built=true" >> "$GITHUB_OUTPUT"
+
   build:
+    needs: preview
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -61,12 +111,27 @@ jobs:
       # /<repo>/item/<id> load the app, which then routes client-side.
       - run: cp dist/index.html dist/404.html
 
+      - if: needs.preview.outputs.built == 'true'
+        uses: actions/download-artifact@v4
+        with:
+          name: preview-dist
+          path: dist/preview
+
+      # Pages has one 404.html: a refresh deep inside the preview goes back to the preview's start, not to the app.
+      - if: needs.preview.outputs.built == 'true'
+        run: |
+          base="$(jq -r '.expo.experiments.baseUrl' app.json)/preview/"
+          tag="<script>if(location.pathname.startsWith('$base')\&\&location.pathname!=='$base')location.replace('$base')</script>"
+          sed -i "s#<head>#<head>$tag#" dist/404.html
+          grep -q "location.replace('$base')" dist/404.html
+
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
 
   deploy:
     needs: build
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
     runs-on: ubuntu-latest
     environment:
       name: github-pages

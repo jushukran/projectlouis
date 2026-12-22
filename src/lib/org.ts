@@ -17,7 +17,8 @@ export function logoUrl(path: string | null | undefined) {
 export function joinLink(slug: string) {
   const path = `/join/${slug}`;
   if (Platform.OS !== 'web' || typeof window === 'undefined') return path;
-  const base = (Constants.expoConfig?.experiments?.baseUrl as string | undefined) ?? '';
+  // The preview build lives at <base>/preview; links people share always point at the real app.
+  const base = ((Constants.expoConfig?.experiments?.baseUrl as string | undefined) ?? '').replace(/\/preview$/, '');
   return `${window.location.origin}${base}${path}`;
 }
 
