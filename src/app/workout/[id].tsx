@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Linking, Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
-import { Button, Card, Empty, ErrorText, Icon, Loading, Notice, Screen } from '@/components/ui';
+import { Banner, Button, Card, Empty, ErrorText, Icon, Loading, Notice, Screen } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useAuth } from '@/lib/auth';
@@ -75,22 +75,17 @@ export default function WorkoutScreen() {
 
   return (
     <Screen refreshing={loading} onRefresh={reload}>
-      <Card>
-        <ThemedText type="subtitle">{workout.name}</ThemedText>
-        {workout.notes ? <ThemedText type="small">{workout.notes}</ThemedText> : null}
-        {open ? (
-          <ThemedText type="small" themeColor="textSecondary">
-            In progress. Tick each set as you finish it.
-          </ThemedText>
-        ) : role === 'customer' ? (
-          <Button
-            title="Start workout"
-            icon="play"
-            busy={busy}
-            onPress={async () => (await call('start_workout', { p_workout: workout.id })) && reload()}
-          />
-        ) : null}
-      </Card>
+      <Banner art="cub-lift" title={workout.name} line={workout.notes}>
+        {open ? <ThemedText type="small">In progress. Tick each set as you finish it.</ThemedText> : null}
+      </Banner>
+      {!open && role === 'customer' ? (
+        <Button
+          title="Start workout"
+          icon="play"
+          busy={busy}
+          onPress={async () => (await call('start_workout', { p_workout: workout.id })) && reload()}
+        />
+      ) : null}
       <ErrorText>{error}</ErrorText>
       <Notice tone="warning">{note}</Notice>
       {entries.map((e) => (

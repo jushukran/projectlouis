@@ -11,7 +11,7 @@ import {
 } from '@/components/cycle-ui';
 import { Paywall } from '@/components/paywall';
 import { ThemedText } from '@/components/themed-text';
-import { Button, Card, Chips, ErrorText, Heading, Loading, Notice } from '@/components/ui';
+import { Art, Button, Card, Chips, ErrorText, Heading, Loading, Notice } from '@/components/ui';
 import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useAccess } from '@/lib/access';
@@ -95,10 +95,15 @@ export function CycleTab() {
       <View style={[styles.hero, { backgroundColor: theme.header }]}>
         {p.phase ? (
           <>
-            <PhaseTag prediction={p} onDark />
-            <ThemedText type="small" style={{ color: theme.onHeader }}>
-              {predictionLine(p)}
-            </ThemedText>
+            <View style={styles.phase}>
+              <Art name={`phase-${p.phase}`} size={104} />
+              <View style={styles.phaseText}>
+                <PhaseTag prediction={p} onDark />
+                <ThemedText type="small" style={{ color: theme.onHeader }}>
+                  {predictionLine(p)}
+                </ThemedText>
+              </View>
+            </View>
           </>
         ) : (
           <ThemedText type="smallBold" style={{ color: theme.onHeader }}>
@@ -224,5 +229,7 @@ function SettingsForm({
 
 const styles = StyleSheet.create({
   hero: { borderRadius: Radius.lg, padding: Spacing.three, gap: Spacing.two },
+  phase: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  phaseText: { flex: 1, gap: 4 },
   label: { fontSize: 14, lineHeight: 20, fontWeight: 600 },
 });

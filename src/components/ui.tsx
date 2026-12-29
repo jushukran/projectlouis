@@ -1,6 +1,7 @@
 import { Lucide } from '@react-native-vector-icons/lucide';
 import { useEffect, useRef, useState, type ComponentProps, type PropsWithChildren, type ReactNode } from 'react';
 import { BlurView } from 'expo-blur';
+import { Image } from 'expo-image';
 import {
   AccessibilityInfo,
   ActivityIndicator,
@@ -72,7 +73,7 @@ function usePress(to = 0.97) {
 }
 
 /**
- * Behind every screen (decorative): soft brand blobs and faint leopard rosettes. Static on purpose: it sits outside
+ * Behind every screen (decorative): soft brand blobs and a faint leopard print. Static on purpose: it sits outside
  * the ScrollView, so scrolling never repaints it, and the glass cards above show it through their translucent fill
  * (no live blur in lists).
  */
@@ -93,7 +94,7 @@ function Aura() {
           },
         ]}
       />
-      <LeopardSpots color={theme.accent} opacity={0.05} />
+      <Print name="soft" opacity={0.06} />
     </View>
   );
 }
@@ -509,11 +510,18 @@ export function Empty({ children, icon = 'inbox' }: PropsWithChildren<{ icon?: I
     if (!reduce) y.set(withRepeat(withTiming(-5, { duration: 1600, easing: Easing.inOut(Easing.sin) }), -1, true));
   }, [reduce, y]);
   const float = useAnimatedStyle(() => ({ transform: [{ translateY: y.get() }] }));
+  const art = EMPTY_ART[icon];
   return (
     <Animated.View entering={ENTER} style={styles.empty}>
-      <Animated.View style={[styles.emptyIcon, { backgroundColor: theme.tintSoft }, float]}>
-        <Icon name={icon} size={24} color={theme.tint} />
-      </Animated.View>
+      {art ? (
+        <Animated.View style={float}>
+          <Art name={art} size={124} />
+        </Animated.View>
+      ) : (
+        <Animated.View style={[styles.emptyIcon, { backgroundColor: theme.tintSoft }, float]}>
+          <Icon name={icon} size={24} color={theme.tint} />
+        </Animated.View>
+      )}
       <ThemedText type="small" themeColor="textSecondary" style={styles.center}>
         {children}
       </ThemedText>
@@ -624,106 +632,114 @@ function TabButton<T extends string>({ item, selected, onPress }: { item: TabIte
   );
 }
 
-// Rosette positions (% of the box) for the leopard-print decoration: [left, top, size, rotation].
-const SPOTS = [
-  [4, 6, 44, -20], [26, 2, 30, 30], [68, 4, 48, 15], [88, 20, 34, -35], [10, 30, 34, 40], [56, 24, 28, -10],
-  [36, 16, 38, 25], [80, 44, 42, 5], [2, 52, 44, -15], [28, 46, 30, 35], [50, 58, 40, -30], [90, 66, 30, 20],
-  [16, 74, 38, 10], [64, 80, 34, -25], [40, 88, 42, 15], [84, 90, 36, -5],
-] as const;
-// Cheetah dots between the rosettes: [left, top, size].
-const DOTS = [
-  [18, 12, 7], [48, 8, 5], [78, 14, 6], [22, 38, 5], [70, 34, 8], [44, 40, 6], [94, 52, 5], [16, 62, 7],
-  [40, 70, 5], [76, 62, 6], [58, 72, 7], [6, 86, 6], [30, 94, 5], [72, 94, 7],
-] as const;
-// Broken ring: [angle°, length as a share of the rosette, thickness share]. Gaps between pieces read as a rosette.
-const PIECES = [
-  [10, 0.46, 0.17], [100, 0.36, 0.15], [175, 0.48, 0.18], [262, 0.38, 0.14],
-] as const;
+// Illustrations, drawn by scripts/draw-art.py: edit the script and run it again, not the files.
+const ART = {
+  'cub-camera': require('@/assets/art/cub-camera.svg'),
+  'cub-chart': require('@/assets/art/cub-chart.svg'),
+  'cub-chat': require('@/assets/art/cub-chat.svg'),
+  'cub-crew': require('@/assets/art/cub-crew.svg'),
+  'cub-date': require('@/assets/art/cub-date.svg'),
+  'cub-hello': require('@/assets/art/cub-hello.svg'),
+  'cub-lift': require('@/assets/art/cub-lift.svg'),
+  'cub-party': require('@/assets/art/cub-party.svg'),
+  'cub-peek': require('@/assets/art/cub-peek.svg'),
+  'cub-plan': require('@/assets/art/cub-plan.svg'),
+  'cub-read': require('@/assets/art/cub-read.svg'),
+  'cub-search': require('@/assets/art/cub-search.svg'),
+  'cub-shoe': require('@/assets/art/cub-shoe.svg'),
+  'cub-shop': require('@/assets/art/cub-shop.svg'),
+  'cub-tape': require('@/assets/art/cub-tape.svg'),
+  'cub-target': require('@/assets/art/cub-target.svg'),
+  'cub-trophy': require('@/assets/art/cub-trophy.svg'),
+  'cub-yoga': require('@/assets/art/cub-yoga.svg'),
+  'icon-calendar': require('@/assets/art/icon-calendar.svg'),
+  'icon-cycle': require('@/assets/art/icon-cycle.svg'),
+  'icon-dumbbell': require('@/assets/art/icon-dumbbell.svg'),
+  'icon-food': require('@/assets/art/icon-food.svg'),
+  'phase-follicular': require('@/assets/art/phase-follicular.svg'),
+  'phase-luteal': require('@/assets/art/phase-luteal.svg'),
+  'phase-menstrual': require('@/assets/art/phase-menstrual.svg'),
+  'phase-ovulatory': require('@/assets/art/phase-ovulatory.svg'),
+} as const;
+export type ArtName = keyof typeof ART;
 
-/** Leopard rosettes (pointed pieces round a pink core) and cheetah dots over a hero background (decorative). */
-export function LeopardSpots({
-  color = Brand.accent,
-  core = Brand.light,
-  opacity = 0.3,
-}: {
-  color?: string;
-  core?: string;
-  opacity?: number;
-}) {
+const PRINT = {
+  rose: require('@/assets/art/print-rose.svg'),
+  night: require('@/assets/art/print-night.svg'),
+  soft: require('@/assets/art/print-soft.svg'),
+} as const;
+
+/** An illustration (decorative: the text beside it carries the meaning). */
+export function Art({ name, size = 48, ratio = 1 }: { name: ArtName; size?: number; ratio?: number }) {
+  return <Image source={ART[name]} style={{ width: size, height: size / ratio }} contentFit="contain" alt="" />;
+}
+
+/**
+ * Leopard print filling its parent. `rose` is a solid swatch for trims, never behind text; `night` (tone on
+ * tone, for Brand.ink) and `soft` (very faint, for page backgrounds) may sit behind it.
+ */
+export function Print({ name, opacity = 1 }: { name: keyof typeof PRINT; opacity?: number }) {
   return (
     <View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity }]}>
-      {SPOTS.map(([left, top, s0, rot], i) => {
-        const size = s0 * 1.6;
-        const h = size * 0.8;
-        return (
-          <View
-            key={i}
-            style={{
-              position: 'absolute',
-              left: `${left}%`,
-              top: `${top}%`,
-              width: size,
-              height: h,
-              transform: [{ rotate: `${rot}deg` }],
-            }}>
-            <View
-              style={{
-                position: 'absolute',
-                left: size * 0.22,
-                top: h * 0.24,
-                width: size * 0.56,
-                height: h * 0.52,
-                borderTopLeftRadius: size * 0.3,
-                borderTopRightRadius: size * 0.18,
-                borderBottomRightRadius: size * 0.32,
-                borderBottomLeftRadius: size * 0.14,
-                backgroundColor: core,
-                opacity: 0.9,
-              }}
-            />
-            {PIECES.map(([deg, len, thick], j) => {
-              const a = ((deg + i * 23) * Math.PI) / 180;
-              const w = size * len;
-              const t = size * thick;
-              return (
-                <View
-                  key={j}
-                  style={{
-                    position: 'absolute',
-                    left: size / 2 + size * 0.42 * Math.cos(a) - w / 2,
-                    top: h / 2 + h * 0.42 * Math.sin(a) - t / 2,
-                    width: w,
-                    height: t,
-                    borderTopLeftRadius: t,
-                    borderBottomRightRadius: t,
-                    borderTopRightRadius: 1,
-                    borderBottomLeftRadius: 1,
-                    backgroundColor: color,
-                    transform: [{ rotate: `${(deg + i * 23 + 90) % 360}deg` }],
-                  }}
-                />
-              );
-            })}
-          </View>
-        );
-      })}
-      {DOTS.map(([left, top, d], i) => (
-        <View
-          key={`d${i}`}
-          style={{
-            position: 'absolute',
-            left: `${left}%`,
-            top: `${top}%`,
-            width: d * 1.5,
-            height: d * 1.3,
-            borderRadius: d,
-            backgroundColor: color,
-          }}
-        />
-      ))}
+      <Image source={PRINT[name]} style={styles.flex} contentFit="cover" alt="" />
     </View>
   );
 }
+
+/** The welcome scene, full width; its foot is Brand.ink. */
+export function Scene({ height }: { height: number }) {
+  return (
+    <Image
+      source={require('@/assets/art/scene.svg')}
+      style={{ width: '100%', height, marginBottom: -1 }}
+      contentFit="cover"
+      contentPosition="bottom"
+      alt=""
+    />
+  );
+}
+
+/** Top of a page: its name, a line about it, and the cub on a leopard spot. */
+export function Banner({ art, title, line, children }: PropsWithChildren<{ art: ArtName; title: string; line?: string | null }>) {
+  const theme = useTheme();
+  return (
+    <Animated.View entering={ENTER} style={[styles.banner, { backgroundColor: theme.tintSoft, borderColor: theme.glassEdge }]}>
+      <View style={styles.bannerText}>
+        <ThemedText type="subtitle" numberOfLines={3}>
+          {title}
+        </ThemedText>
+        {line ? <ThemedText type="small">{line}</ThemedText> : null}
+        {children}
+      </View>
+      <View style={styles.bannerArt}>
+        <View style={styles.bannerSpot}>
+          <Print name="rose" />
+        </View>
+        <Art name={art} size={116} />
+      </View>
+    </Animated.View>
+  );
+}
+
+// Empty states: the cub for each icon.
+const EMPTY_ART: Partial<Record<IconName, ArtName>> = {
+  'chart-column': 'cub-chart',
+  'clipboard-check': 'cub-plan',
+  'clipboard-list': 'cub-plan',
+  'flower-2': 'cub-yoga',
+  'message-circle': 'cub-chat',
+  'party-popper': 'cub-party',
+  'search-x': 'cub-search',
+  calendar: 'cub-date',
+  dumbbell: 'cub-lift',
+  footprints: 'cub-shoe',
+  image: 'cub-camera',
+  library: 'cub-read',
+  ruler: 'cub-tape',
+  target: 'cub-target',
+  trophy: 'cub-trophy',
+  users: 'cub-crew',
+};
 
 /** Placeholder app mark: the app's initial on a brand tile. Replace with the real logo (assets/images/icon.png). */
 export function BrandMark({ size = 48 }: { size?: number }) {
@@ -807,6 +823,18 @@ const styles = StyleSheet.create({
   badgeText: { fontSize: 12, lineHeight: 16, fontWeight: 700 },
   notice: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, borderRadius: Radius.md, padding: 12 },
   empty: { alignItems: 'center', gap: 12, paddingVertical: Spacing.five, paddingHorizontal: Spacing.four },
+  banner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    minHeight: 124,
+    borderRadius: Radius.lg + 6,
+    borderWidth: StyleSheet.hairlineWidth,
+    overflow: 'hidden',
+    paddingLeft: Spacing.three,
+  },
+  bannerText: { flex: 1, gap: 4, paddingVertical: Spacing.three },
+  bannerArt: { width: 136, alignSelf: 'stretch', minHeight: 124, alignItems: 'center', justifyContent: 'flex-end' },
+  bannerSpot: { position: 'absolute', width: 150, height: 150, borderRadius: 75, right: -22, bottom: -34, overflow: 'hidden' },
   emptyIcon: { width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center' },
   loading: { paddingVertical: Spacing.five },
   tabBar: { position: 'absolute', left: 0, right: 0, bottom: 0, borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 6 },

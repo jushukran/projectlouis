@@ -1,10 +1,10 @@
 import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
-import { BrandMark, Button, ErrorText, Field, LeopardSpots, Segmented } from '@/components/ui';
+import { Art, BrandMark, Button, ErrorText, Field, Print, Scene, Segmented } from '@/components/ui';
 import { Brand, Fonts, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { Features } from '@/lib/features';
@@ -16,15 +16,18 @@ import { useLoad } from '@/lib/use-load';
 type Mode = 'sign-in' | 'sign-up';
 
 const FEATURES = [
-  { emoji: '🌸', title: 'Cycle synced', body: 'Know your phase, train with it' },
-  { emoji: '💪', title: 'Your program', body: 'Workouts built for you' },
-  { emoji: '🥗', title: 'Phase foods', body: 'Eat for where you are' },
-  { emoji: '📅', title: 'Live classes', body: 'Book webinars and sessions' },
+  { art: 'icon-cycle', title: 'Cycle synced', body: 'Know your phase, train with it' },
+  { art: 'icon-dumbbell', title: 'Your program', body: 'Workouts built for you' },
+  { art: 'icon-food', title: 'Phase foods', body: 'Eat for where you are' },
+  { art: 'icon-calendar', title: 'Live classes', body: 'Book webinars and sessions' },
 ] as const;
 
 export default function SignIn() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
+  const { width, height } = useWindowDimensions();
+  // Room for the scene beside the text, at full height; on narrower screens it sits on top.
+  const wide = width >= 900 && width > height * 1.15;
   // Arriving from a business's public page (/join/<slug>): a new account joins that business (as pending).
   const params = useLocalSearchParams<{ org?: string; mode?: string; intent?: string }>();
   // ?intent=business: after sign-up the app goes straight to creating the business.
@@ -82,14 +85,22 @@ export default function SignIn() {
 
   if (intro) {
     return (
+      <View style={[styles.flex, wide && styles.introWide, { backgroundColor: Brand.ink }]}>
+      {wide ? (
+        <View style={styles.sceneSide}>
+          <Scene height={height + 1} />
+        </View>
+      ) : null}
       <ScrollView
-        style={{ backgroundColor: Brand.ink }}
-        contentContainerStyle={[styles.intro, { paddingTop: insets.top + Spacing.five, paddingBottom: insets.bottom + Spacing.four }]}>
-        <LeopardSpots />
-        <View style={[styles.blob, styles.blobPink]} />
-        <View style={[styles.blob, styles.blobOcean]} />
+        style={styles.flex}
+        contentContainerStyle={[styles.intro, wide && styles.introCentre, { paddingBottom: insets.bottom + Spacing.four }]}>
+        {wide ? null : (
+          <View style={styles.scene}>
+            <Scene height={Math.round(width * 0.54)} />
+          </View>
+        )}
         <View style={styles.introInner}>
-          <View style={styles.brandRow}>
+          <View style={[styles.brandRow, styles.introBrand]}>
             <BrandMark size={56} />
             <View>
               <Text style={styles.brandName}>{Brand.name}</Text>
@@ -105,8 +116,10 @@ export default function SignIn() {
           <View style={styles.features}>
             {FEATURES.map((f) => (
               <View key={f.title} style={styles.feature}>
-                <Text style={styles.featureEmoji}>{f.emoji}</Text>
-                <Text style={styles.featureTitle}>{f.title}</Text>
+                <View style={styles.featureHead}>
+                  <Art name={f.art} size={36} />
+                  <Text style={styles.featureTitle}>{f.title}</Text>
+                </View>
                 <Text style={styles.featureBody}>{f.body}</Text>
               </View>
             ))}
@@ -130,6 +143,7 @@ export default function SignIn() {
           </Pressable>
         </View>
       </ScrollView>
+      </View>
     );
   }
 
@@ -139,9 +153,7 @@ export default function SignIn() {
       style={[styles.flex, { backgroundColor: theme.background }]}>
       <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
         <View style={[styles.hero, { backgroundColor: Brand.ink, paddingTop: insets.top + Spacing.five }]}>
-          <LeopardSpots opacity={0.26} />
-          <View style={[styles.bubble, styles.bubbleA]} />
-          <View style={[styles.bubble, styles.bubbleB]} />
+          <Print name="night" />
           <View style={styles.brandRow}>
             <BrandMark size={56} />
             <View>
@@ -220,6 +232,9 @@ export default function SignIn() {
               </ThemedText>
             )}
           </View>
+          <View pointerEvents="none" style={styles.peek}>
+            <Art name="cub-peek" size={104} ratio={200 / 130} />
+          </View>
         </View>
       </ScrollView>
     </KeyboardAvoidingView>
@@ -228,25 +243,28 @@ export default function SignIn() {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  intro: { flexGrow: 1, overflow: 'hidden', paddingHorizontal: Spacing.four, justifyContent: 'center' },
+  intro: { flexGrow: 1, overflow: 'hidden', paddingHorizontal: Spacing.four },
   introInner: { width: '100%', maxWidth: 440, alignSelf: 'center', gap: Spacing.three },
-  introTitle: { fontFamily: Fonts.rounded, color: '#FFFFFF', fontSize: 40, lineHeight: 44, fontWeight: 900, letterSpacing: -1 },
-  blob: { position: 'absolute', borderRadius: 999 },
-  blobPink: { width: 260, height: 260, right: -90, top: -60, backgroundColor: 'rgba(166, 30, 94, 0.55)' },
-  blobOcean: { width: 200, height: 200, left: -80, bottom: -40, backgroundColor: 'rgba(28, 92, 128, 0.5)' },
+  introWide: { flexDirection: 'row' },
+  introCentre: { justifyContent: 'center', paddingTop: Spacing.four },
+  sceneSide: { flex: 1, overflow: 'hidden' },
+  introBrand: { marginBottom: 0 },
+  introTitle: { fontFamily: Fonts.rounded, color: '#FFFFFF', fontSize: 36, lineHeight: 40, fontWeight: 900, letterSpacing: -1 },
+  // The foot is clipped by a pixel: scaled down, its last row blends with the sky behind it and shows as a line.
+  scene: { marginHorizontal: -Spacing.four, marginBottom: Spacing.three, overflow: 'hidden' },
   features: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginVertical: Spacing.two },
   feature: {
     flexBasis: '47%',
     flexGrow: 1,
     borderRadius: Radius.lg,
-    padding: 14,
-    gap: 2,
+    padding: 10,
+    gap: 6,
     backgroundColor: 'rgba(255, 255, 255, 0.08)',
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.14)',
   },
-  featureEmoji: { fontSize: 26, marginBottom: 4 },
-  featureTitle: { fontFamily: Fonts.rounded, color: '#FFFFFF', fontSize: 16, fontWeight: 800 },
+  featureHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  featureTitle: { flex: 1, fontFamily: Fonts.rounded, color: '#FFFFFF', fontSize: 14, lineHeight: 18, fontWeight: 800 },
   featureBody: { color: '#C7D3CC', fontSize: 13, lineHeight: 18 },
   haveAccount: { alignSelf: 'center', padding: Spacing.two },
   haveAccountText: { color: '#FFFFFF', fontSize: 15, fontWeight: 700, textDecorationLine: 'underline' },
@@ -254,14 +272,13 @@ const styles = StyleSheet.create({
   hero: {
     overflow: 'hidden',
     paddingHorizontal: Spacing.four,
-    paddingBottom: 72,
+    paddingBottom: 108,
     gap: Spacing.two,
     borderBottomLeftRadius: 28,
     borderBottomRightRadius: 28,
   },
-  bubble: { position: 'absolute', borderRadius: 999, backgroundColor: 'rgba(240, 141, 187, 0.22)' },
-  bubbleA: { width: 220, height: 220, right: -60, top: -40 },
-  bubbleB: { width: 120, height: 120, right: 90, bottom: -50, backgroundColor: 'rgba(28, 92, 128, 0.35)' },
+  // Paws over the card's top edge.
+  peek: { position: 'absolute', right: 20, top: -60 },
   brandRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -272,7 +289,7 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
   },
   brandName: { fontFamily: Fonts.rounded, color: '#FFFFFF', fontSize: 22, fontWeight: 800, letterSpacing: -0.3 },
-  brandTag: { color: Brand.light, fontSize: 12, fontWeight: 800, letterSpacing: 3 },
+  brandTag: { color: Brand.light, fontSize: 11, fontWeight: 800, letterSpacing: 1.2 },
   heroTitle: {
     fontFamily: Fonts.rounded,
     color: '#FFFFFF',
@@ -285,7 +302,7 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
   },
   heroBody: { color: '#D8E2DC', fontSize: 16, lineHeight: 24, width: '100%', maxWidth: 440, alignSelf: 'center' },
-  cardWrap: { marginTop: -48, paddingHorizontal: Spacing.three },
+  cardWrap: { marginTop: -48, width: '92%', maxWidth: 440, alignSelf: 'center' },
   card: {
     padding: Spacing.four,
     gap: Spacing.three,

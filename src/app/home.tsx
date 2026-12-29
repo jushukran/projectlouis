@@ -13,7 +13,7 @@ import { SettingsTab } from '@/components/settings-tab';
 import { SubscriptionBanner } from '@/components/subscription';
 import { TeamTab } from '@/components/team-tab';
 import { TrainTab } from '@/components/train-tab';
-import { Screen, TabBar, type TabItem } from '@/components/ui';
+import { Banner, Screen, TabBar, type ArtName, type TabItem } from '@/components/ui';
 import { useTheme } from '@/hooks/use-theme';
 import { useAuth } from '@/lib/auth';
 
@@ -37,12 +37,31 @@ const CUSTOMER_TABS: readonly TabItem<Tab>[] = [
   { value: 'settings', label: 'Business', icon: 'building-2' },
 ];
 
+// The Cycle tab has no banner: its first card shows the cub for today's phase.
+const TEAM_BANNERS: Partial<Record<Tab, { art: ArtName; title: string; line: string }>> = {
+  clients: { art: 'cub-hello', title: 'Your clients', line: 'See who is thriving and who needs a nudge.' },
+  insights: { art: 'cub-chart', title: 'Insights', line: 'How everyone is doing, at a glance.' },
+  programs: { art: 'cub-lift', title: 'Programs', line: 'Build workouts, exercises and challenges.' },
+  guidance: { art: 'cub-yoga', title: 'Cycle guidance', line: 'Food, training and self-care for every phase.' },
+  library: { art: 'cub-read', title: 'Library', line: 'Guides, recipes and live classes.' },
+  team: { art: 'cub-crew', title: 'Your team', line: 'Coaches and clients, all in one place.' },
+  settings: { art: 'cub-shop', title: 'Your business', line: 'Make it look and work your way.' },
+};
+const CUSTOMER_BANNERS: typeof TEAM_BANNERS = {
+  train: { art: 'cub-lift', title: 'Let’s train', line: 'Your workouts and activity.' },
+  progress: { art: 'cub-trophy', title: 'Your progress', line: 'Every small win counts.' },
+  library: { art: 'cub-read', title: 'Library', line: 'Guides, recipes and live classes.' },
+  me: { art: 'cub-hello', title: 'All about you', line: 'What your coach knows, so your plan fits.' },
+  settings: { art: 'cub-shop', title: 'Your coach', line: 'The business you train with.' },
+};
+
 /** Home for every role: content switches by state with a bottom TabBar (not router tabs). */
 export default function Home() {
   const theme = useTheme();
   const { role, org, session } = useAuth();
   const [tab, setTab] = useState<Tab>(role === 'customer' ? 'me' : 'clients');
   const tabs = role === 'customer' ? CUSTOMER_TABS : TEAM_TABS;
+  const banner = (role === 'customer' ? CUSTOMER_BANNERS : TEAM_BANNERS)[tab];
 
   return (
     <View style={[styles.flex, { backgroundColor: theme.background }]}>
@@ -50,6 +69,7 @@ export default function Home() {
         {/* key: a business switch remounts every tab, so no state leaks from the previous business. */}
         <Screen key={`${org?.id}-${tab}`} tabBar>
           <SubscriptionBanner />
+          {banner ? <Banner {...banner} /> : null}
           {tab === 'clients' ? (
             <ClientsTab />
           ) : tab === 'insights' ? (

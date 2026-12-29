@@ -7,8 +7,7 @@ import { ClientTraining } from '@/components/client-training';
 import { STATUS_TONE } from '@/components/clients-tab';
 import { IntakeSummary } from '@/components/intake-summary';
 import { ProgressView } from '@/components/progress-view';
-import { ThemedText } from '@/components/themed-text';
-import { Badge, Card, Empty, ErrorText, Heading, Loading, Screen } from '@/components/ui';
+import { Badge, Banner, Empty, ErrorText, Heading, Loading, Screen } from '@/components/ui';
 import { onboardingStatus, STATUS_LABEL } from '@/lib/intake';
 import { supabase } from '@/lib/supabase';
 import type { ClientProfile, OrgPerson } from '@/lib/types';
@@ -39,14 +38,12 @@ export default function ClientScreen() {
   const status = onboardingStatus(profile);
   return (
     <Screen refreshing={loading} onRefresh={reload}>
-      <Card>
-        <ThemedText type="subtitle">{person.full_name || person.email}</ThemedText>
-        <ThemedText type="small" themeColor="textSecondary">
-          {person.email}
-          {person.phone ? ` · ${person.phone}` : ''}
-        </ThemedText>
+      <Banner
+        art="cub-hello"
+        title={person.full_name || person.email}
+        line={person.phone ? `${person.email} · ${person.phone}` : person.email}>
         <Badge label={STATUS_LABEL[status]} tone={STATUS_TONE[status]} />
-      </Card>
+      </Banner>
       <ProgressView clientId={person.id} asClient={false} clientName={person.full_name || person.email} />
       {profile ? (
         <IntakeSummary profile={profile} forCoach />

@@ -3,8 +3,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet } from 'react-native';
 
-import { ThemedText } from '@/components/themed-text';
-import { Button, Card, Empty, ErrorText, Loading, Screen } from '@/components/ui';
+import { Banner, Button, Empty, ErrorText, Loading, Screen } from '@/components/ui';
 import { Radius } from '@/constants/theme';
 import { useAuth } from '@/lib/auth';
 import { logoUrl } from '@/lib/org';
@@ -54,10 +53,9 @@ export default function Join() {
   const logo = logoUrl(org.logo_path);
   return (
     <Screen>
-      <Card>
+      <Banner art="cub-crew" title={org.name} line="Come and train with us.">
         {logo ? <Image source={logo} style={styles.logo} contentFit="contain" /> : null}
-        <ThemedText type="subtitle">{org.name}</ThemedText>
-      </Card>
+      </Banner>
       <ErrorText>{error}</ErrorText>
       {session ? (
         <Button title={`Join ${org.name}`} icon="log-in" busy={busy} onPress={join} />
