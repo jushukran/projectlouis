@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { Modal, StyleSheet, View } from 'react-native';
 import Animated, { interpolate, useAnimatedStyle, useReducedMotion, useSharedValue, type SharedValue } from 'react-native-reanimated';
 
-import { Art } from '@/components/art';
+import { Art, type ArtName } from '@/components/art';
 import { Muse } from '@/components/muse';
 import { ThemedText } from '@/components/themed-text';
 import { Button } from '@/components/ui';
@@ -38,16 +38,19 @@ function Spark({ clock, angle, far, size, start }: { clock: SharedValue<number> 
   );
 }
 
-/** A finished thing worth a cheer: the Muse with a trophy and a burst of gold. Stays until the button (or Android back). */
-export function Celebrate({ visible, title, line, onDone }: { visible: boolean; title: string; line: string; onDone: () => void }) {
+/** A finished thing worth a cheer: a picture (the Muse with a trophy) in a burst of gold. `cheer` is a
+ * small second one beside it, `tag` a line above the title. Stays until the button (or Android back). */
+type Cheer = { title: string; line: string; onDone: () => void; art?: ArtName; cheer?: ArtName | null; tag?: string };
+
+export function Celebrate({ visible, ...party }: Cheer & { visible: boolean }) {
   return (
-    <Modal visible={visible} transparent animationType="fade" statusBarTranslucent onRequestClose={onDone}>
-      <View style={styles.overlay}>{visible ? <Party title={title} line={line} onDone={onDone} /> : null}</View>
+    <Modal visible={visible} transparent animationType="fade" statusBarTranslucent onRequestClose={party.onDone}>
+      <View style={styles.overlay}>{visible ? <Party {...party} /> : null}</View>
     </Modal>
   );
 }
 
-function Party({ title, line, onDone }: { title: string; line: string; onDone: () => void }) {
+function Party({ title, line, onDone, art = 'muse-trophy', cheer, tag }: Cheer) {
   const theme = useTheme();
   const reduce = useReducedMotion();
   const clock = useSharedValue(0);
@@ -58,8 +61,18 @@ function Party({ title, line, onDone }: { title: string; line: string; onDone: (
     <View accessibilityViewIsModal style={[styles.party, { backgroundColor: theme.background, borderColor: theme.glassEdge }]}>
       <View style={styles.stage}>
         {reduce ? null : SPARKS.map((s, i) => <Spark key={i} clock={clock} {...s} />)}
-        <Muse name="muse-trophy" size={190} delay={200} />
+        <Muse name={art} size={190} delay={200} />
+        {cheer ? (
+          <View style={styles.cheer}>
+            <Muse name={cheer} size={72} delay={700} />
+          </View>
+        ) : null}
       </View>
+      {tag ? (
+        <ThemedText type="smallBold" themeColor="tint" style={styles.centre}>
+          {tag}
+        </ThemedText>
+      ) : null}
       <ThemedText type="subtitle" style={styles.centre}>
         {title}
       </ThemedText>
@@ -75,6 +88,7 @@ const styles = StyleSheet.create({
   overlay: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: Spacing.four, backgroundColor: 'rgba(23, 12, 12, 0.6)' },
   party: { width: '100%', maxWidth: 360, borderRadius: Radius.lg + 6, borderWidth: StyleSheet.hairlineWidth, padding: Spacing.four, gap: 10 },
   stage: { height: 200, alignItems: 'center', justifyContent: 'flex-end' },
+  cheer: { position: 'absolute', bottom: -6, right: 24 },
   spark: { position: 'absolute', bottom: 90 },
   centre: { textAlign: 'center' },
 });

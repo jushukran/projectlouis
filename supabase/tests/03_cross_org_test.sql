@@ -240,6 +240,13 @@ end $$;
 -- Activities (activity, its route, the sharing switch) aimed at the victim's client.
 create function pg_temp.attack_activities(p jsonb) returns void language plpgsql as $$
 begin
+  -- Avatars and milestones: RPC only, and the RPCs take no ids; aim the tables directly.
+  perform pg_temp.try(format($q$insert into public.client_avatars (org_id, user_id, animal) values (%L, %L, 'hare')
+                                on conflict (org_id, user_id) do update set animal = 'hare'$q$, p->>'org_id', p->>'client'));
+  perform pg_temp.try(format($q$update public.client_avatars set animal = 'hare' where user_id = %L$q$, p->>'client'));
+  perform pg_temp.try(format($q$delete from public.client_avatars where user_id = %L$q$, p->>'client'));
+  perform pg_temp.try(format($q$insert into public.milestones (org_id, user_id, kind) values (%L, %L, 'goal_1')$q$, p->>'org_id', p->>'client'));
+  perform pg_temp.try(format($q$delete from public.milestones where user_id = %L$q$, p->>'client'));
   perform pg_temp.try(format($q$insert into public.activities (org_id, user_id, type, source, started_at, duration_s)
                                 values (%L, %L, 'run', 'manual', now() - interval '1 hour', 600)$q$, p->>'org_id', p->>'client'));
   perform pg_temp.try(format($q$update public.activities set distance_m = 1 where id = %L$q$, p->>'activity'));
@@ -470,6 +477,9 @@ begin
     perform pg_temp.act_as('cust@' || o || '.test');
     set local role authenticated;
     r := public.log_activity('run', 'gps', now() - interval '1 hour', 1800, 5000, null, '_p~iF~ps|U_ulLnnqC');
+    if not ((public.set_avatar('cheetah') ->> 'ok')::boolean and public.claim_milestones() -> 'new' @> '["run_mile", "run_5k"]') then
+      raise exception 'FAIL: fixture avatar and milestones';
+    end if;
     if not ((r ->> 'ok')::boolean and (public.set_activity_sharing(true) ->> 'ok')::boolean) then
       raise exception 'FAIL: fixture activity %', r;
     end if;
@@ -812,5 +822,7 @@ delete from public.client_entitlements where source = 'comp';
 delete from public.activities where org_id is not null;
 delete from public.activity_settings where org_id is not null;
 delete from public.health_days where org_id is not null;
+delete from public.milestones where org_id is not null;
+delete from public.client_avatars where org_id is not null;
 
 \echo 'ALL CROSS-ORG CHECKS PASSED'

@@ -12,6 +12,7 @@ import { useAuth } from '@/lib/auth';
 import { dayLabel } from '@/lib/cycle';
 import { formatDateTime } from '@/lib/format';
 import { SCALE_OPTIONS, SCALES, WORKOUTS, type Scale, type Units } from '@/lib/monitoring';
+import { progressMade } from '@/lib/milestones';
 import { supabase } from '@/lib/supabase';
 import type { CheckIn, Message, WorkoutsDone } from '@/lib/types';
 import { must, useLoad } from '@/lib/use-load';
@@ -155,6 +156,7 @@ function CheckInForm({ initial, onDone, onCancel }: { initial: CheckIn | null; o
             : 'Answer every question.',
       );
     }
+    progressMade();
     onDone();
   }
 

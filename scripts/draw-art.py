@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Draws Embody's illustrations: the Muse (faceless, layered paper), her props, the cycle phases and the icons.
+"""Draws Embody's illustrations: the Muse (faceless, layered paper), her props, the animals, the cycle phases and the icons.
 
 usage: python3 scripts/draw-art.py OUT_DIR && node scripts/render-art.mjs OUT_DIR
 
@@ -347,6 +347,86 @@ b += f'<g transform="rotate(-4 200 230)">{face}</g>' + line('M166 328C176 356 19
 save('welcome', 400, 480, b)
 save('hills', 800, 420, f'<rect width="800" height="420" fill="{INK}"/>' + paper(dot(620, 120, 62, '#6d3a2c')) + paper(fill('M0 210C140 150 280 190 420 220C560 250 680 190 800 160V420H0Z', '#3d171c'), -4, 6) + paper(fill('M0 290C160 240 330 300 480 290C620 280 710 250 800 240V420H0Z', '#4f1a20'), -4, 6)
      + paper(fill('M0 360C200 320 420 370 800 320V420H0Z', '#5c1226'), -4, 6))
+
+
+# ── Animals: the avatars clients pick and the milestone pictures. Heads on a disc, 400 wide around (200, 200). ──
+def half(d, c):
+    """The shaded right side of a head. One per shape in a picture: the id comes from the shape."""
+    k = 'h' + str(sum(map(ord, d)))
+    return f'<clipPath id="{k}"><path d="{d}"/></clipPath><g clip-path="url(#{k})"><path d="M214 40C236 140 226 240 208 340H420V40Z" fill="{c}"/></g>'
+
+
+def sym(b): return b+f'<g transform="translate(400 0) scale(-1 1)">{b}</g>'
+def eyes(y,dx,r=11,c=INK,lid=None):
+    e=dot(200-dx,y,r,c)+dot(200-dx+3,y-4,r*.3,CREAM)+dot(200+dx,y,r,c)+dot(200+dx+3,y-4,r*.3,CREAM)
+    return e
+def bg(a,b,c): return dot(200,200,190,a)+paper(dot(200,206,158,b),5,6)+paper(dot(200,216,122,c),5,6)
+def nose(y,w=20,c=INK): return fill(f'M{200-w} {y}Q200 {y-9} {200+w} {y}Q{200+w*.5} {y+w*.9} 200 {y+w}Q{200-w*.5} {y+w*.9} {200-w} {y}Z',c)
+def smile(y,w=24,c=INK): return line(f'M200 {y-14}V{y}M{200-w} {y+2}Q{200-w*.5} {y+15} 200 {y}Q{200+w*.5} {y+15} {200+w} {y+2}',c,5)
+def cat(base,shade,light,ear=58):
+    return paper(sym(dot(112,122,ear*.72,shade)+dot(114,126,ear*.42,light)),5,5)
+def neck(c,d): return '<clipPath id="disc"><circle cx="200" cy="200" r="190"/></clipPath><g clip-path="url(#disc)">'+paper(fill('M128 260C120 320 96 352 60 396H340C304 352 280 320 272 260Z',c),5,6)+fill('M200 300C240 300 264 280 272 262C280 320 304 352 340 396H236C216 360 204 330 200 300Z',d)+'</g>'
+FACEC='M200 84C268 84 304 132 302 192C300 256 262 312 200 314C138 312 100 256 98 192C96 132 132 84 200 84Z'
+def cheetah():
+    b,s,l='#dfa45a','#c98945','#f6e4c4'
+    o=bg(WINE,TERRA,SUN)+neck(b,s)+cat(b,s,'#6b3a22',52)+paper(fill(FACEC,b),6,6)+half(FACEC,s)
+    for x,y,r in((200,106,8),(172,118,8),(228,118,8),(150,140,7),(250,140,7),(186,138,7),(214,138,7),(200,160,6),(122,172,7),(278,172,7),(118,204,7),(282,204,7),(128,236,6),(272,236,6),(140,350,9),(176,340,8),(222,346,9),(260,352,9)): o+=dot(x,y,r,'#4a2417')
+    o+=paper(fill('M200 214C246 214 256 244 250 268C242 298 222 306 200 306C178 306 158 298 150 268C144 244 154 214 200 214Z',l),3,3)
+    o+=sym(line('M166 206C160 232 162 252 150 276',INK,9)+oval(156,192,25,17,l,-8))+eyes(192,43,12)+nose(236,21)+smile(272)
+    return o
+def lioness():
+    b,s,l='#c98a4e','#ad7038','#f1dcb8'
+    o=bg('#7a2a1e','#c98a5a',CREAM)+neck(b,s)+cat(b,s,'#8a5228',60)+paper(fill(FACEC,b),6,6)+half(FACEC,s)
+    o+=fill('M182 96H218L226 220H174Z','#d9a066')+paper(fill('M200 220C250 220 262 250 254 274C244 304 222 308 200 308C178 308 156 304 146 274C138 250 150 220 200 220Z',l),3,3)
+    o+=sym(oval(152,188,26,14,l,12)+line('M126 168Q148 158 172 172','#7a4a22',6))+eyes(188,46,11)+nose(236,24,'#4a2417')+smile(276,28)+sym(dot(166,272,3,INK)+dot(158,260,3,INK))
+    return o
+def elephant():
+    b,s,l='#8b97a0','#6f7c87','#d9a79a'
+    ear='M150 110C96 66 34 92 30 168C28 232 62 284 108 270C138 260 150 220 150 180Z'
+    o=bg('#3c4c59','#a9bcc6','#f1e0c6')+neck(b,s)+paper(sym(fill(ear,s)),6,6)+sym(at(0,0,1,fill('M136 128C98 98 54 118 52 172C52 214 74 246 104 238C126 230 136 206 136 180Z',l)))
+    f='M200 82C254 82 284 122 280 176C276 226 246 248 200 250C154 248 124 226 120 176C116 122 146 82 200 82Z'
+    o+=paper(sym(fill('M160 232C150 262 146 282 158 300C166 292 176 262 178 240Z',CREAM)),3,3)+paper(fill(f,b),6,6)+half(f,s)
+    t='M168 186C166 250 170 300 186 330C200 352 236 350 246 326C250 312 236 304 228 314C222 322 214 318 214 304C218 262 232 230 232 186Z'
+    o+=paper(fill(t,'#97a3ab'),4,4)+''.join(line(f'M{174+i*2} {222+i*24}Q200 {230+i*24} {226-i*3} {222+i*24}',s,4) for i in range(4))
+    return o+eyes(172,48,10)+sym(line('M132 148Q150 138 168 150','#4f5b65',6))
+def owl():
+    b,s,l='#7c4a34','#5e3425','#e3bf90'
+    f='M200 92C276 60 306 110 304 190C304 280 262 344 200 346C138 344 96 280 96 190C94 110 124 60 200 92Z'
+    o=bg('#2f3f4c','#4f6679','#e7b85c')+paper(fill(f,b),6,6)+half(f,s)+paper(sym(fill('M108 206C84 250 100 318 150 338C136 290 128 250 108 206Z',s)),4,4)
+    for r in range(3):
+        for i in range(4-r%2): o+=fill(f'M{158+i*24+(r%2)*12} {268+r*20}q12 18 24 0Z',l)
+    o+=paper(sym(dot(154,184,50,l)),4,4)+sym(dot(154,184,34,CREAM))+dot(156,184,20,INK)+dot(244,184,20,INK)+dot(163,176,6,W)+dot(251,176,6,W)
+    return o+paper(fill('M200 192L220 222L200 250L180 222Z',SUN),3,3)+sym(line('M112 128Q150 122 186 152','#3f2017',10))
+def turtle():
+    b,s,l='#8da06e','#6d8052','#d7dcae'
+    sh='M200 106C288 106 336 176 338 262H62C64 176 112 106 200 106Z'
+    o=bg('#39492f','#93a07a','#f1e0c6')+paper(sym(oval(108,276,40,24,s,18)),4,4)+paper(fill(sh,'#7a4a2c'),6,6)+half(sh,'#5f371f')
+    o+=''.join(paper(fill(d,c),2,2) for d,c in(('M166 122L234 122L254 162L200 192L146 162Z','#b87b45'),('M132 142L142 172L190 204L176 250H92C92 200 108 164 132 142Z','#a86b38'),('M268 142L258 172L210 204L224 250H308C308 200 292 164 268 142Z','#96592c')))
+    o+=paper(rrect(56,248,288,24,12,'#d9a45c'),3,3); h='M200 198C246 198 262 230 260 264C258 304 232 324 200 324C168 324 142 304 140 264C138 230 154 198 200 198Z'
+    return o+paper(fill(h,b),6,6)+half(h,s)+eyes(252,32,11)+line('M176 290Q200 308 224 290',INK,5)+dot(192,274,3,INK)+dot(208,274,3,INK)+sym(oval(158,282,11,7,'#c9896a'))
+def dolphin():
+    b,s,l='#4f7386','#3a5a6c','#e3ebe8'
+    d='M70 262C78 172 148 108 232 118C270 122 296 140 312 166C334 172 352 182 356 194C350 206 322 210 296 208C262 214 232 222 206 246C172 278 150 306 146 338C124 326 96 330 74 344C82 316 82 292 70 262Z'
+    o=bg('#22455a','#a9bcc6','#e7b85c')+paper(fill('M170 124C172 88 192 66 224 58C220 84 226 104 246 122Z',s),4,4)+paper(fill(d,b),6,6)
+    o+=fill('M300 208C262 214 232 222 206 246C172 278 150 306 146 338C140 334 132 332 124 331C124 286 158 236 208 214C240 200 280 200 300 208Z',l)
+    o+=line('M352 194C326 200 300 196 282 188',INK,4)+dot(262,168,9,INK)+dot(265,165,3,W)+paper(fill('M186 226C178 262 154 286 124 292C128 262 142 236 164 218Z',s),4,4)
+    o+=''.join(paper(line(f'M{20+i*4} {332+i*18}Q80 {312+i*18} 140 {332+i*18}T260 {332+i*18}T380 {332+i*18}',c,16),3,3) for i,c in((0,'#6f97a8'),(1,'#a9c4cd')))
+    return f'<clipPath id="disc"><circle cx="200" cy="200" r="190"/></clipPath><g clip-path="url(#disc)">{o}</g>'
+def hare():
+    b,s,l='#b98d6b','#9b7050','#f1dfc8'
+    f='M200 154C254 154 280 196 276 242C272 292 240 322 200 324C160 322 128 292 124 242C120 196 146 154 200 154Z'
+    o=bg('#8f3230','#d9b27c','#5f6b4c')+neck(b,s)+paper(sym(fill('M178 172C140 140 122 84 136 38C172 58 194 112 194 168Z',b)),5,5)+sym(fill('M176 154C152 126 142 92 146 62C168 84 182 118 184 154Z','#dba394'))
+    o+=paper(fill(f,b),6,6)+half(f,s)+paper(fill('M200 236C240 236 248 262 242 284C234 308 218 314 200 314C182 314 166 308 158 284C152 262 160 236 200 236Z',l),3,3)
+    return o+eyes(222,44,12)+nose(254,13,'#8f3230')+smile(284,18)+sym(line('M160 272L112 264M160 282L114 288',CREAM,3))
+def wolf():
+    b,s,l='#6b6f78','#4d515b','#ece3d6'
+    f='M200 100C252 96 300 140 306 206L276 232L262 268L200 326L138 268L124 232L94 206C100 140 148 96 200 100Z'
+    o=bg('#241c2c','#5c1226','#d9b27c')+neck(s,'#3d414a')+paper(sym(fill('M112 184C96 130 100 80 116 48C148 66 172 96 180 130Z',s)+fill('M124 150C116 118 118 92 124 78C142 92 156 110 162 130Z','#c79a86')),5,5)
+    o+=paper(fill(f,b),6,6)+half(f,s)+paper(sym(fill('M196 210C176 176 146 170 112 200C118 220 128 228 138 232L146 266L196 312Z',l)),2,2)+fill('M184 170H216L222 268H178Z',b)
+    return o+sym(fill('M136 196Q156 180 176 202Q154 212 136 196Z',SUN)+dot(158,197,7,INK))+paper(nose(272,21),2,2)+line('M178 304Q200 316 222 304',INK,5)
+
+for animal in (cheetah, lioness, elephant, wolf, turtle, dolphin, owl, hare):
+    save('animal-' + animal.__name__, 400, 400, animal())
 
 
 # ── Body map: a neck-to-ankle form, front and back, drawn around x = 0. The app colours it and makes it tappable. ──

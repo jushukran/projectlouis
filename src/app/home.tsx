@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { MilestoneParty } from '@/components/animals';
 import type { ArtName } from '@/components/art';
 import { ClientsTab } from '@/components/clients-tab';
 import { CycleTab } from '@/components/cycle-tab';
@@ -17,6 +18,7 @@ import { TrainTab } from '@/components/train-tab';
 import { Banner, Screen, TabBar, type TabItem } from '@/components/ui';
 import { useTheme } from '@/hooks/use-theme';
 import { useAuth } from '@/lib/auth';
+import { useAnimal } from '@/lib/milestones';
 
 type Tab = 'clients' | 'insights' | 'programs' | 'guidance' | 'library' | 'train' | 'cycle' | 'progress' | 'me' | 'team' | 'settings';
 
@@ -62,6 +64,7 @@ export default function Home() {
   const { role, org, session } = useAuth();
   const [tab, setTab] = useState<Tab>(role === 'customer' ? 'me' : 'clients');
   const tabs = role === 'customer' ? CUSTOMER_TABS : TEAM_TABS;
+  const animals = useAnimal(role === 'customer' ? session?.user.id : undefined);
   const banner = (role === 'customer' ? CUSTOMER_BANNERS : TEAM_BANNERS)[tab];
 
   return (
@@ -70,7 +73,7 @@ export default function Home() {
         {/* key: a business switch remounts every tab, so no state leaks from the previous business. */}
         <Screen key={`${org?.id}-${tab}`} tabBar>
           <SubscriptionBanner />
-          {banner ? <Banner {...banner} /> : null}
+          {banner ? <Banner {...banner} art={tab === 'me' && animals.animal ? `animal-${animals.animal}` : banner.art} /> : null}
           {tab === 'clients' ? (
             <ClientsTab />
           ) : tab === 'insights' ? (
@@ -88,7 +91,7 @@ export default function Home() {
           ) : tab === 'train' ? (
             <TrainTab />
           ) : tab === 'me' ? (
-            <MeTab />
+            <MeTab animals={animals} />
           ) : tab === 'team' ? (
             <TeamTab />
           ) : (
@@ -96,6 +99,7 @@ export default function Home() {
           )}
         </Screen>
       </View>
+      {role === 'customer' ? <MilestoneParty key={org?.id} state={animals} /> : null}
       <TabBar items={tabs} value={tab} onChange={setTab} />
     </View>
   );

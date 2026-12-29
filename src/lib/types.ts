@@ -620,6 +620,20 @@ export type Activity = {
   created_at: string;
 };
 
+export type Animal = 'cheetah' | 'lioness' | 'elephant' | 'wolf' | 'turtle' | 'dolphin' | 'owl' | 'hare';
+
+/** The animal a client picked (set_avatar only). */
+export type ClientAvatar = { id: string; org_id: string; user_id: string; animal: Animal; updated_at: string };
+
+export type MilestoneKind =
+  | 'workouts_1' | 'workouts_10' | 'workouts_25' | 'workouts_50'
+  | 'lift_1000' | 'lift_5000' | 'lift_25000'
+  | 'run_mile' | 'run_5k' | 'foot_marathon' | 'swim_1'
+  | 'check_ins_4' | 'goal_1';
+
+/** Something a client reached (claim_milestones only, counted by the server). */
+export type ClientMilestone = { id: string; org_id: string; user_id: string; kind: MilestoneKind; earned_at: string };
+
 /** The track of a gps activity (encoded polyline, precision 5). The team reads it only while the client shares routes. */
 export type ActivityRoute = {
   id: string;

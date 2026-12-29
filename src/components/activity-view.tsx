@@ -33,6 +33,7 @@ import {
   useRecording,
   type Recording,
 } from '@/lib/recording';
+import { progressMade } from '@/lib/milestones';
 import { supabase } from '@/lib/supabase';
 import type { Activity, ActivityRoute, ActivitySettings, ActivityType } from '@/lib/types';
 import { must, useLoad } from '@/lib/use-load';
@@ -189,6 +190,7 @@ function RecorderCard({ units, onSaved }: { units: Units; onSaved: () => void })
       return;
     }
     clearRecording();
+    progressMade();
     onSaved();
   }
 
@@ -377,6 +379,7 @@ function ManualForm({ units, onDone }: { units: Units; onDone: (saved: boolean) 
       setErr(error?.message ?? refusal(r ?? {}));
       return;
     }
+    progressMade();
     onDone(true);
   }
 

@@ -25,6 +25,7 @@ import {
   unitLabel,
   type Units,
 } from '@/lib/monitoring';
+import { progressMade } from '@/lib/milestones';
 import { supabase } from '@/lib/supabase';
 import type { BodyMetrics, ClientGoal, GoalMetric, PhotoPose, ProgressPhoto } from '@/lib/types';
 import { must, useLoad } from '@/lib/use-load';
@@ -157,6 +158,7 @@ function GoalForm({ clientId, units, goal, onDone }: { clientId: string; units: 
       console.error('[monitoring] saving a goal failed', error);
       return setErr(error.code === '23514' ? 'Check the numbers.' : error.message);
     }
+    if (status === 'achieved') progressMade();
     onDone();
   }
 
