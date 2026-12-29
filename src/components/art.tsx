@@ -3,14 +3,6 @@ import { StyleSheet, View } from 'react-native';
 
 // Illustrations, drawn by scripts/draw-art.py: edit the script and run it again (see its header), not the files.
 const ART = {
-  'animal-cheetah': require('@/assets/art/animal-cheetah.webp'),
-  'animal-dolphin': require('@/assets/art/animal-dolphin.webp'),
-  'animal-elephant': require('@/assets/art/animal-elephant.webp'),
-  'animal-hare': require('@/assets/art/animal-hare.webp'),
-  'animal-lioness': require('@/assets/art/animal-lioness.webp'),
-  'animal-owl': require('@/assets/art/animal-owl.webp'),
-  'animal-turtle': require('@/assets/art/animal-turtle.webp'),
-  'animal-wolf': require('@/assets/art/animal-wolf.webp'),
   'icon-calendar': require('@/assets/art/icon-calendar.webp'),
   'icon-cycle': require('@/assets/art/icon-cycle.webp'),
   'icon-dumbbell': require('@/assets/art/icon-dumbbell.webp'),

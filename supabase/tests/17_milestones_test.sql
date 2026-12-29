@@ -18,17 +18,25 @@ delete from public.client_coaches where client_id in (select u from who);
 insert into public.client_coaches (org_id, client_id, coach_id)
 select org, u, pg_temp.uid(case n when 1 then 'sta@a.test' else 'stb@a.test' end) from who where n < 3;
 
+create function pg_temp.look(p_hair text) returns jsonb language sql as $$
+  select jsonb_build_object('skin', 'cocoa', 'hair', p_hair, 'hair_color', 'black', 'lips', 'natural', 'top', 'tank', 'top_color', 'gold',
+                            'jewels', 'hoops', 'beard', 'none', 'backdrop', 'night') $$;
+
 create function pg_temp.claim() returns text language sql as $$
   select coalesce(string_agg(x, ',' order by x), '') from jsonb_array_elements_text(public.claim_milestones() -> 'new') x $$;
 
 -- ───────────────────────── Avatars ─────────────────────────
 select pg_temp.act_as('c1@a.test');
 set role authenticated;
-select pg_temp.check((public.set_avatar('cheetah') ->> 'ok')::boolean and (public.set_avatar('owl') ->> 'ok')::boolean, 'a client picks an animal and changes it');
-select pg_temp.check((select array_agg(animal) = '{owl}' from public.client_avatars), 'one row, the latest pick');
-select pg_temp.check(public.set_avatar('dragon') ->> 'reason' = 'invalid' and public.set_avatar(null) ->> 'reason' = 'invalid',
-  'an unknown animal is refused');
-select pg_temp.expect_error($$update public.client_avatars set animal = 'wolf' where user_id = auth.uid()$$, 'no direct avatar write');
+select pg_temp.check((public.set_avatar(pg_temp.look('curls')) ->> 'ok')::boolean and (public.set_avatar(pg_temp.look('braids')) ->> 'ok')::boolean, 'a client makes an avatar and changes it');
+select pg_temp.check((select array_agg(look ->> 'hair') = '{braids}' from public.client_avatars), 'one row, the latest pick');
+select pg_temp.check(public.set_avatar(null) ->> 'reason' = 'invalid' and public.set_avatar('[]') ->> 'reason' = 'invalid'
+                 and public.set_avatar(pg_temp.look('bob') - 'top') ->> 'reason' = 'invalid'
+                 and public.set_avatar(pg_temp.look('bob') || '{"note": "hi"}') ->> 'reason' = 'invalid'
+                 and public.set_avatar(pg_temp.look('<b>')) ->> 'reason' = 'invalid'
+                 and public.set_avatar(pg_temp.look('bob') || '{"top": {"a": 1}}') ->> 'reason' = 'invalid',
+  'a missing, extra, nested or free-text part is refused');
+select pg_temp.expect_error($$update public.client_avatars set look = '{}' where user_id = auth.uid()$$, 'no direct avatar write');
 select pg_temp.expect_error($$insert into public.milestones (org_id, user_id, kind) values (public.current_org(), auth.uid(), 'lift_25000')$$,
   'a client can''t award themselves a milestone');
 select pg_temp.check(pg_temp.claim() = '', 'nothing done, nothing earned');
@@ -97,20 +105,20 @@ reset role;
 -- ───────────────────────── Who sees what ─────────────────────────
 select pg_temp.act_as('c2@a.test');
 set role authenticated;
-select public.set_avatar('wolf');
-select pg_temp.check((select array_agg(animal) = '{wolf}' from public.client_avatars)
-                 and not exists (select 1 from public.milestones), 'a client sees neither another client''s animal nor their milestones');
+select public.set_avatar(pg_temp.look('bob'));
+select pg_temp.check((select array_agg(look ->> 'hair') = '{bob}' from public.client_avatars)
+                 and not exists (select 1 from public.milestones), 'a client sees neither another client''s avatar nor their milestones');
 reset role;
 select pg_temp.act_as('sta@a.test');
 set role authenticated;
-select pg_temp.check((select array_agg(animal) = '{owl}' from public.client_avatars) and (select count(*) from public.milestones) = 9,
+select pg_temp.check((select array_agg(look ->> 'hair') = '{braids}' from public.client_avatars) and (select count(*) from public.milestones) = 9,
   'a coach sees those of their own client');
-select pg_temp.check(public.set_avatar('owl') ->> 'reason' = 'not_client' and public.claim_milestones() ->> 'reason' = 'not_client',
-  'the team has no animal and no milestones');
+select pg_temp.check(public.set_avatar(pg_temp.look('braids')) ->> 'reason' = 'not_client' and public.claim_milestones() ->> 'reason' = 'not_client',
+  'the team has no avatar and no milestones');
 reset role;
 select pg_temp.act_as('stb@a.test');
 set role authenticated;
-select pg_temp.check((select array_agg(animal) = '{wolf}' from public.client_avatars) and not exists (select 1 from public.milestones),
+select pg_temp.check((select array_agg(look ->> 'hair') = '{bob}' from public.client_avatars) and not exists (select 1 from public.milestones),
   'and not those of another coach''s client');
 reset role;
 select pg_temp.act_as('owner@a.test');

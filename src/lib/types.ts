@@ -1,3 +1,5 @@
+import type { Look } from '@/lib/look';
+
 // Mirrors supabase/migrations — update both together. Before writing a query, grep the real column names there.
 
 export type MemberRole = 'owner' | 'staff' | 'customer' | 'pending';
@@ -620,10 +622,8 @@ export type Activity = {
   created_at: string;
 };
 
-export type Animal = 'cheetah' | 'lioness' | 'elephant' | 'wolf' | 'turtle' | 'dolphin' | 'owl' | 'hare';
-
-/** The animal a client picked (set_avatar only). */
-export type ClientAvatar = { id: string; org_id: string; user_id: string; animal: Animal; updated_at: string };
+/** The avatar a client made (set_avatar only). */
+export type ClientAvatar = { id: string; org_id: string; user_id: string; look: Look; updated_at: string };
 
 export type MilestoneKind =
   | 'workouts_1' | 'workouts_10' | 'workouts_25' | 'workouts_50'

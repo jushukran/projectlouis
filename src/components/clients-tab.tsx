@@ -2,8 +2,8 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { Art } from '@/components/art';
 import { PhaseTag } from '@/components/cycle-ui';
+import { Avatar } from '@/components/portrait';
 import { ThemedText } from '@/components/themed-text';
 import { Badge, Button, Card, Chips, Empty, ErrorText, Loading, Notice, Segmented, type Tone } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
@@ -11,7 +11,7 @@ import { useAuth } from '@/lib/auth';
 import { addDays, localDate, predict, type Prediction } from '@/lib/cycle';
 import { FLAG_LABEL, flagsOf, type Flag } from '@/lib/monitoring';
 import { GOALS, labelsOf, onboardingStatus, STATUS_LABEL, type OnboardingStatus } from '@/lib/intake';
-import { useClientAnimals } from '@/lib/milestones';
+import { useClientLooks } from '@/lib/milestones';
 import { supabase } from '@/lib/supabase';
 import type { ClientCoach, ClientFlags, ClientProfile, CycleDay, CycleSettings, OrgPerson } from '@/lib/types';
 import { must, useLoad } from '@/lib/use-load';
@@ -87,7 +87,7 @@ export function ClientsTab() {
     await reload();
   }
 
-  const animals = useClientAnimals();
+  const looks = useClientLooks();
 
   if (loading && !data) return <Loading />;
 
@@ -147,7 +147,7 @@ export function ClientsTab() {
               key={person.id}
               onPress={assigning ? undefined : () => router.push({ pathname: '/client/[id]', params: { id: person.id } })}>
               <View style={styles.row}>
-                {animals.get(person.id) ? <Art name={`animal-${animals.get(person.id)!}`} size={32} /> : null}
+                {looks.get(person.id) ? <Avatar look={looks.get(person.id)!} size={36} /> : null}
                 <ThemedText type="smallBold" style={styles.flex} numberOfLines={1}>
                   {person.full_name || person.email}
                 </ThemedText>

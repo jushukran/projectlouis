@@ -28,6 +28,9 @@ business must never read, change or reference another business's rows.
   (`src/lib/brand.ts`). Shared components in `src/components/ui.tsx`. Icons: `@react-native-vector-icons/lucide`.
   Illustrations and the body map's shapes come from `scripts/draw-art.py` + `scripts/render-art.mjs` (never edit the
   files they write).
+  Client avatars (`src/lib/look.ts` options and colours, `portrait.tsx`) are drawn live from `portrait-shapes.ts`, also
+  written by `draw-art.py`; a new option needs no migration, but never rename a saved value. Milestones: `src/lib/milestones.ts`
+  (texts) + `claim_milestones()` (thresholds); they never celebrate weight or body size.
   Homes switch content with a state-driven `TabBar`, not router tabs. Detail screens use `detailScreenOptions`
   (Back, or Home when opened by URL).
 - 3D moves (`src/lib/moves.ts`): our own copy in `moves3d/` (packed, read by

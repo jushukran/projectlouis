@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Draws Embody's illustrations: the Muse (faceless, layered paper), her props, the animals, the cycle phases and the icons.
+"""Draws Embody's illustrations: the Muse (faceless, layered paper), her props, the cycle phases and the icons.
 
 usage: python3 scripts/draw-art.py OUT_DIR && node scripts/render-art.mjs OUT_DIR
 
 The paper shadows are SVG/CSS filters, which native SVG renderers ignore, so the app ships WebP pictures made from
-these files (render-art.mjs), not the SVGs. The body map's shapes are written to src/components/body-paths.ts.
+these files (render-art.mjs), not the SVGs. The body map's shapes are written to src/components/body-paths.ts, the
+portraits' to src/components/portrait-shapes.ts.
 """
 import json, math, os, random, re, sys
 
@@ -349,84 +350,193 @@ save('hills', 800, 420, f'<rect width="800" height="420" fill="{INK}"/>' + paper
      + paper(fill('M0 360C200 320 420 370 800 320V420H0Z', '#5c1226'), -4, 6))
 
 
-# ── Animals: the avatars clients pick and the milestone pictures. Heads on a disc, 400 wide around (200, 200). ──
-def half(d, c):
-    """The shaded right side of a head. One per shape in a picture: the id comes from the shape."""
-    k = 'h' + str(sum(map(ord, d)))
-    return f'<clipPath id="{k}"><path d="{d}"/></clipPath><g clip-path="url(#{k})"><path d="M214 40C236 140 226 240 208 340H420V40Z" fill="{c}"/></g>'
+# ── Portraits: the avatars clients build, and the milestone backdrops. 400 wide around (200, 200), like the Muse's head.
+# Written as shapes, not pictures: the app fills in the colours (src/components/portrait.tsx). A shape is
+# {d, f: fill | s: stroke + w: width, o: opacity, p: 1 = a sheet of paper with a shadow, c: the outline it is cut to}.
+# Colours: skin s0-s2 and lip, hair h0-h2, top t0-t1, or a fixed one. ──
+def sh(d, f=None, **k):
+    return {'d': d, **({'f': f} if f else {}), **k}
 
 
-def sym(b): return b+f'<g transform="translate(400 0) scale(-1 1)">{b}</g>'
-def eyes(y,dx,r=11,c=INK,lid=None):
-    e=dot(200-dx,y,r,c)+dot(200-dx+3,y-4,r*.3,CREAM)+dot(200+dx,y,r,c)+dot(200+dx+3,y-4,r*.3,CREAM)
-    return e
-def bg(a,b,c): return dot(200,200,190,a)+paper(dot(200,206,158,b),5,6)+paper(dot(200,216,122,c),5,6)
-def nose(y,w=20,c=INK): return fill(f'M{200-w} {y}Q200 {y-9} {200+w} {y}Q{200+w*.5} {y+w*.9} 200 {y+w}Q{200-w*.5} {y+w*.9} {200-w} {y}Z',c)
-def smile(y,w=24,c=INK): return line(f'M200 {y-14}V{y}M{200-w} {y+2}Q{200-w*.5} {y+15} 200 {y}Q{200+w*.5} {y+15} {200+w} {y+2}',c,5)
-def cat(base,shade,light,ear=58):
-    return paper(sym(dot(112,122,ear*.72,shade)+dot(114,126,ear*.42,light)),5,5)
-def neck(c,d): return '<clipPath id="disc"><circle cx="200" cy="200" r="190"/></clipPath><g clip-path="url(#disc)">'+paper(fill('M128 260C120 320 96 352 60 396H340C304 352 280 320 272 260Z',c),5,6)+fill('M200 300C240 300 264 280 272 262C280 320 304 352 340 396H236C216 360 204 330 200 300Z',d)+'</g>'
-FACEC='M200 84C268 84 304 132 302 192C300 256 262 312 200 314C138 312 100 256 98 192C96 132 132 84 200 84Z'
-def cheetah():
-    b,s,l='#dfa45a','#c98945','#f6e4c4'
-    o=bg(WINE,TERRA,SUN)+neck(b,s)+cat(b,s,'#6b3a22',52)+paper(fill(FACEC,b),6,6)+half(FACEC,s)
-    for x,y,r in((200,106,8),(172,118,8),(228,118,8),(150,140,7),(250,140,7),(186,138,7),(214,138,7),(200,160,6),(122,172,7),(278,172,7),(118,204,7),(282,204,7),(128,236,6),(272,236,6),(140,350,9),(176,340,8),(222,346,9),(260,352,9)): o+=dot(x,y,r,'#4a2417')
-    o+=paper(fill('M200 214C246 214 256 244 250 268C242 298 222 306 200 306C178 306 158 298 150 268C144 244 154 214 200 214Z',l),3,3)
-    o+=sym(line('M166 206C160 232 162 252 150 276',INK,9)+oval(156,192,25,17,l,-8))+eyes(192,43,12)+nose(236,21)+smile(272)
-    return o
-def lioness():
-    b,s,l='#c98a4e','#ad7038','#f1dcb8'
-    o=bg('#7a2a1e','#c98a5a',CREAM)+neck(b,s)+cat(b,s,'#8a5228',60)+paper(fill(FACEC,b),6,6)+half(FACEC,s)
-    o+=fill('M182 96H218L226 220H174Z','#d9a066')+paper(fill('M200 220C250 220 262 250 254 274C244 304 222 308 200 308C178 308 156 304 146 274C138 250 150 220 200 220Z',l),3,3)
-    o+=sym(oval(152,188,26,14,l,12)+line('M126 168Q148 158 172 172','#7a4a22',6))+eyes(188,46,11)+nose(236,24,'#4a2417')+smile(276,28)+sym(dot(166,272,3,INK)+dot(158,260,3,INK))
-    return o
-def elephant():
-    b,s,l='#8b97a0','#6f7c87','#d9a79a'
-    ear='M150 110C96 66 34 92 30 168C28 232 62 284 108 270C138 260 150 220 150 180Z'
-    o=bg('#3c4c59','#a9bcc6','#f1e0c6')+neck(b,s)+paper(sym(fill(ear,s)),6,6)+sym(at(0,0,1,fill('M136 128C98 98 54 118 52 172C52 214 74 246 104 238C126 230 136 206 136 180Z',l)))
-    f='M200 82C254 82 284 122 280 176C276 226 246 248 200 250C154 248 124 226 120 176C116 122 146 82 200 82Z'
-    o+=paper(sym(fill('M160 232C150 262 146 282 158 300C166 292 176 262 178 240Z',CREAM)),3,3)+paper(fill(f,b),6,6)+half(f,s)
-    t='M168 186C166 250 170 300 186 330C200 352 236 350 246 326C250 312 236 304 228 314C222 322 214 318 214 304C218 262 232 230 232 186Z'
-    o+=paper(fill(t,'#97a3ab'),4,4)+''.join(line(f'M{174+i*2} {222+i*24}Q200 {230+i*24} {226-i*3} {222+i*24}',s,4) for i in range(4))
-    return o+eyes(172,48,10)+sym(line('M132 148Q150 138 168 150','#4f5b65',6))
-def owl():
-    b,s,l='#7c4a34','#5e3425','#e3bf90'
-    f='M200 92C276 60 306 110 304 190C304 280 262 344 200 346C138 344 96 280 96 190C94 110 124 60 200 92Z'
-    o=bg('#2f3f4c','#4f6679','#e7b85c')+paper(fill(f,b),6,6)+half(f,s)+paper(sym(fill('M108 206C84 250 100 318 150 338C136 290 128 250 108 206Z',s)),4,4)
-    for r in range(3):
-        for i in range(4-r%2): o+=fill(f'M{158+i*24+(r%2)*12} {268+r*20}q12 18 24 0Z',l)
-    o+=paper(sym(dot(154,184,50,l)),4,4)+sym(dot(154,184,34,CREAM))+dot(156,184,20,INK)+dot(244,184,20,INK)+dot(163,176,6,W)+dot(251,176,6,W)
-    return o+paper(fill('M200 192L220 222L200 250L180 222Z',SUN),3,3)+sym(line('M112 128Q150 122 186 152','#3f2017',10))
-def turtle():
-    b,s,l='#8da06e','#6d8052','#d7dcae'
-    sh='M200 106C288 106 336 176 338 262H62C64 176 112 106 200 106Z'
-    o=bg('#39492f','#93a07a','#f1e0c6')+paper(sym(oval(108,276,40,24,s,18)),4,4)+paper(fill(sh,'#7a4a2c'),6,6)+half(sh,'#5f371f')
-    o+=''.join(paper(fill(d,c),2,2) for d,c in(('M166 122L234 122L254 162L200 192L146 162Z','#b87b45'),('M132 142L142 172L190 204L176 250H92C92 200 108 164 132 142Z','#a86b38'),('M268 142L258 172L210 204L224 250H308C308 200 292 164 268 142Z','#96592c')))
-    o+=paper(rrect(56,248,288,24,12,'#d9a45c'),3,3); h='M200 198C246 198 262 230 260 264C258 304 232 324 200 324C168 324 142 304 140 264C138 230 154 198 200 198Z'
-    return o+paper(fill(h,b),6,6)+half(h,s)+eyes(252,32,11)+line('M176 290Q200 308 224 290',INK,5)+dot(192,274,3,INK)+dot(208,274,3,INK)+sym(oval(158,282,11,7,'#c9896a'))
-def dolphin():
-    b,s,l='#4f7386','#3a5a6c','#e3ebe8'
-    d='M70 262C78 172 148 108 232 118C270 122 296 140 312 166C334 172 352 182 356 194C350 206 322 210 296 208C262 214 232 222 206 246C172 278 150 306 146 338C124 326 96 330 74 344C82 316 82 292 70 262Z'
-    o=bg('#22455a','#a9bcc6','#e7b85c')+paper(fill('M170 124C172 88 192 66 224 58C220 84 226 104 246 122Z',s),4,4)+paper(fill(d,b),6,6)
-    o+=fill('M300 208C262 214 232 222 206 246C172 278 150 306 146 338C140 334 132 332 124 331C124 286 158 236 208 214C240 200 280 200 300 208Z',l)
-    o+=line('M352 194C326 200 300 196 282 188',INK,4)+dot(262,168,9,INK)+dot(265,165,3,W)+paper(fill('M186 226C178 262 154 286 124 292C128 262 142 236 164 218Z',s),4,4)
-    o+=''.join(paper(line(f'M{20+i*4} {332+i*18}Q80 {312+i*18} 140 {332+i*18}T260 {332+i*18}T380 {332+i*18}',c,16),3,3) for i,c in((0,'#6f97a8'),(1,'#a9c4cd')))
-    return f'<clipPath id="disc"><circle cx="200" cy="200" r="190"/></clipPath><g clip-path="url(#disc)">{o}</g>'
-def hare():
-    b,s,l='#b98d6b','#9b7050','#f1dfc8'
-    f='M200 154C254 154 280 196 276 242C272 292 240 322 200 324C160 322 128 292 124 242C120 196 146 154 200 154Z'
-    o=bg('#8f3230','#d9b27c','#5f6b4c')+neck(b,s)+paper(sym(fill('M178 172C140 140 122 84 136 38C172 58 194 112 194 168Z',b)),5,5)+sym(fill('M176 154C152 126 142 92 146 62C168 84 182 118 184 154Z','#dba394'))
-    o+=paper(fill(f,b),6,6)+half(f,s)+paper(fill('M200 236C240 236 248 262 242 284C234 308 218 314 200 314C182 314 166 308 158 284C152 262 160 236 200 236Z',l),3,3)
-    return o+eyes(222,44,12)+nose(254,13,'#8f3230')+smile(284,18)+sym(line('M160 272L112 264M160 282L114 288',CREAM,3))
-def wolf():
-    b,s,l='#6b6f78','#4d515b','#ece3d6'
-    f='M200 100C252 96 300 140 306 206L276 232L262 268L200 326L138 268L124 232L94 206C100 140 148 96 200 100Z'
-    o=bg('#241c2c','#5c1226','#d9b27c')+neck(s,'#3d414a')+paper(sym(fill('M112 184C96 130 100 80 116 48C148 66 172 96 180 130Z',s)+fill('M124 150C116 118 118 92 124 78C142 92 156 110 162 130Z','#c79a86')),5,5)
-    o+=paper(fill(f,b),6,6)+half(f,s)+paper(sym(fill('M196 210C176 176 146 170 112 200C118 220 128 228 138 232L146 266L196 312Z',l)),2,2)+fill('M184 170H216L222 268H178Z',b)
-    return o+sym(fill('M136 196Q156 180 176 202Q154 212 136 196Z',SUN)+dot(158,197,7,INK))+paper(nose(272,21),2,2)+line('M178 304Q200 316 222 304',INK,5)
+def st(d, s, w, **k):
+    return {'d': d, 's': s, 'w': w, **k}
 
-for animal in (cheetah, lioness, elephant, wolf, turtle, dolphin, owl, hare):
-    save('animal-' + animal.__name__, 400, 400, animal())
+
+def cut(c, *shapes):
+    return [{**x, 'c': c} for x in shapes]
+
+
+def ring(x, y, rx, ry=None, rot=0):
+    ry, a = ry or rx, math.radians(rot)
+    dx, dy = rx * math.cos(a), rx * math.sin(a)
+    r = f'{f1(rx)} {f1(ry)} {f1(rot)}'
+    return f'M{f1(x - dx)} {f1(y - dy)}A{r} 1 0 {f1(x + dx)} {f1(y + dy)}A{r} 1 0 {f1(x - dx)} {f1(y - dy)}Z'
+
+
+def moved(d, x=0, y=0, k=1, rot=0, flip=1):
+    """The path (M, L, C, Q, Z only) scaled, turned, then moved."""
+    a, i, res, px = math.radians(rot), 0, [], 0
+    for t in re.findall(r'[A-Z]|-?[0-9.]+', d):
+        if t.isalpha():
+            res.append(t)
+        elif i % 2 == 0:
+            px, i = float(t) * k * flip, i + 1
+        else:
+            py, i = float(t) * k, i + 1
+            res.append(f'{f1(x + px * math.cos(a) - py * math.sin(a))} {f1(y + px * math.sin(a) + py * math.cos(a))}')
+    return ' '.join(res)
+
+
+def puff(cx, cy, rx, ry, seed, n, r):
+    """cloud(), as one path."""
+    rnd, b = random.Random(seed), ring(cx, cy, rx, ry)
+    for i in range(n):
+        t, q, k = 2 * math.pi * i / n, r * rnd.uniform(.72, 1.12), rnd.uniform(.92, 1.03)
+        b += ring(cx + rx * k * math.cos(t), cy + ry * k * math.sin(t), q)
+    return b
+
+
+def mass(seed, k):
+    return puff(116, 284, 50 * k, 66 * k, seed + 3, 18, 22) + puff(284, 284, 50 * k, 66 * k, seed + 4, 18, 22) + puff(200, 186, 130 * k, 122 * k, seed, 32, 27)
+
+
+def plait(x0, y0, x1, y1):
+    m, both = int(math.hypot(x1 - x0, y1 - y0) / 13), ['', '']
+    for i in range(m + 1):
+        both[i % 2] += ring(x0 + (x1 - x0) * i / m, y0 + (y1 - y0) * i / m, 7.3, 8.6)
+    return both
+
+
+LONG = 'M200 66C128 66 100 122 100 190C100 260 92 330 84 396C116 410 150 402 164 380L236 380C250 402 284 410 316 396C308 330 300 260 300 190C300 122 272 66 200 66Z'
+BOB = 'M200 66C126 66 98 118 98 186C98 236 100 270 94 306C122 318 146 312 160 296L240 296C254 312 278 318 306 306C300 270 302 236 302 186C302 118 274 66 200 66Z'
+PARTED = 'M200 74C140 72 112 118 114 196C114 230 116 256 112 282C126 278 138 262 138 236C136 188 152 140 200 100C248 140 264 188 262 236C262 262 274 278 288 282C284 256 286 230 286 196C288 118 260 72 200 74Z'
+SWEPT = 'M236 78C160 58 108 104 112 190C112 214 114 232 110 250C128 244 138 222 138 196C150 168 196 150 232 104C250 128 264 160 264 200C266 226 274 240 290 250C286 226 290 206 290 186C290 126 270 88 236 78Z'
+CROP = 'M126 178C116 112 148 76 200 76C252 76 284 112 274 178C270 168 268 156 262 146C246 128 226 122 200 122C174 122 154 128 138 146C132 156 130 168 126 178Z'
+FADE = 'M126 200C121 150 132 118 140 110L156 110C142 134 138 166 135 198ZM274 200C279 150 268 118 260 110L244 110C258 134 262 166 265 198Z'
+WRAP = 'M124 172C104 100 146 62 200 62C254 62 296 100 276 172C258 138 232 122 200 120C168 122 142 138 124 172Z'
+HIJAB = ('M200 60C124 60 98 122 104 200C106 262 88 300 78 350C120 392 280 392 322 350C312 300 294 262 296 200C302 122 276 60 200 60Z'
+         'M200 104C246 104 264 138 262 184C260 214 252 246 236 270C224 288 212 297 200 297C188 297 176 288 164 270C148 246 140 214 138 184C136 138 154 104 200 104Z')
+swept = [sh(SWEPT, 'h0', p=1), *cut(SWEPT, st('M228 88C160 94 124 140 124 230M236 92C262 112 276 160 278 220', 'h1', 4))]
+waves = [sh(''.join(limb([(200 + s * a * k, y) for a, y in ((34, 118), (80, 140), (84, 200), (112, 268), (90, 330), (118, 396))], [64, 84, 86, 80, 72, 26]) for s in (1, -1)), c, p=1) for c, k in (('h0', 1), ('h1', .9))]
+plaits = [plait(200 + s * (62 + i * 13), 130 + i * 10, 200 + s * (80 + i * 16), 398 - i * 22) for i in range(4) for s in (1, -1)]
+beads = ''.join(ring(200 + s * (80 + i * 16), 400 - i * 22, 5.5, 5) for i in range(4) for s in (1, -1))
+# name: behind the head, over the face
+HAIRSTYLES = {
+    'curls': ([sh(mass(11, 1), 'h0', p=1), sh(mass(21, .88), 'h1', p=1), sh(mass(31, .74), 'h2', p=1)],
+              [sh(puff(200, 92, 64, 16, 5, 18, 17) + puff(133, 142, 11, 38, 8, 11, 12) + puff(268, 140, 11, 38, 9, 11, 12), 'h0', p=1)]),
+    'afro': ([sh(puff(200, 158, 128, 116, 3, 34, 20), 'h0', p=1), sh(puff(200, 160, 112, 102, 4, 32, 18), 'h1', p=1)],
+             [sh(puff(200, 96, 68, 12, 5, 20, 13) + puff(131, 140, 7, 34, 8, 11, 9) + puff(269, 140, 7, 34, 9, 11, 9), 'h0', p=1)]),
+    'braids': ([sh(ring(200, 168, 96), 'h0', p=1), sh(''.join(a for a, _ in plaits), 'h0', p=1), sh(''.join(b for _, b in plaits), 'h1'), sh(beads, GOLD)],
+               [sh(CAP, 'h0', p=1), *cut(CAP, st(''.join(f'M{f1(200 + (x - 200) * .35)} 74L{x} {y}' for x, y in ((128, 170), (140, 142), (160, 122), (182, 108), (218, 108), (240, 122), (260, 142), (272, 170))), 'h2', 2))]),
+    'waves': ([sh(ring(200, 166, 100), 'h0', p=1), *waves, st('M292 150C278 210 316 260 292 330M108 150C122 210 84 260 108 330', 'h2', 5)], swept),
+    'long': ([sh(LONG, 'h0', p=1), *cut(LONG, st(''.join(f'M{200 + s * a} 120C{200 + s * (a + 6)} 220 {200 + s * (a + 10)} 320 {200 + s * (a + 14)} 410' for a in (64, 82) for s in (1, -1)), 'h1', 7))],
+             [sh(PARTED, 'h0', p=1), *cut(PARTED, st('M196 84C146 98 124 150 126 262M204 84C254 98 276 150 274 262', 'h1', 4))]),
+    'bob': ([sh(BOB, 'h0', p=1)], swept),
+    'bun': ([sh(ring(200, 50, 44), 'h1', p=1), st('M172 44C184 26 214 24 228 42M176 62C192 48 212 48 226 62', 'h2', 4)],
+            [sh(CAP, 'h0', p=1), *cut(CAP, st('M196 84C160 96 134 128 130 180M204 84C240 96 266 128 270 180', 'h1', 3.4))]),
+    'crop': ([], [sh(FADE, 'h1'), sh(CROP, 'h0', p=1)]),
+    'twists': ([], [sh(FADE, 'h1'), sh(CROP, 'h0', p=1), sh(puff(200, 92, 62, 20, 6, 20, 15), 'h0', p=1), sh(puff(200, 88, 46, 12, 7, 14, 11), 'h1', p=1)]),
+    'bald': ([], []),
+    # These two take their colour from the fabrics.
+    'wrap': ([sh('M150 92C120 40 150 6 196 30C236 -4 290 30 256 92Z', 'h1', p=1)],
+             [sh(WRAP, 'h0', p=1), *cut(WRAP, st('M112 150C150 90 220 78 280 92M118 120C160 74 214 66 262 74M130 172C180 108 240 104 290 128', 'h1', 6)), sh('M176 74C186 54 214 54 224 74C216 90 184 90 176 74Z', 'h1', p=1)]),
+    'hijab': ([], [sh(HIJAB, 'h0', p=1), st('M140 268C170 322 236 330 292 300M126 300C170 352 240 350 306 326M150 84C180 70 230 72 256 92', 'h1', 5)]),
+}
+BUST = 'M168 262C170 308 164 324 130 338C92 352 66 372 56 490L344 490C334 372 308 352 270 338C236 324 230 308 232 262Z'
+TOPS = {
+    'slip': cut(BUST, sh('M60 500C90 446 108 408 128 382C152 404 180 414 200 416C220 414 248 404 272 382C292 408 310 446 340 500Z', 't0', p=1), st('M130 384L142 334M270 384L258 334', 't0', 5)),
+    'tank': cut(BUST, sh('M50 500C96 440 106 380 116 342L146 332C156 396 244 396 254 332L284 342C294 380 304 440 350 500Z', 't0', p=1)),
+    'wrap': cut(BUST, sh('M40 500C60 400 96 356 142 332L214 440L180 500Z', 't1', p=1), sh('M360 500C340 400 304 356 258 332L150 470L160 500Z', 't0', p=1)),
+    'tee': [sh('M164 324C132 340 92 346 70 372C56 400 50 440 46 500L354 500C350 440 344 400 330 372C308 346 268 340 236 324C230 356 170 356 164 324Z', 't0', p=1), st('M164 326C172 358 228 358 236 326', 't1', 5)],
+    'hoodie': [sh('M150 316C110 336 84 346 66 378C54 410 48 450 46 500L354 500C352 450 346 410 334 378C316 346 290 336 250 316C246 372 154 372 150 316Z', 't0', p=1),
+               sh('M150 312C140 340 160 388 200 396C240 388 260 340 250 312C252 356 228 372 200 374C172 372 148 356 150 312Z', 't1', p=1), st('M184 388L184 424M216 388L216 424', CREAM, 4)],
+}
+PETAL = 'M0 0C-9 9 -11 24 0 32C11 24 9 9 0 0Z'
+JEWELS = {
+    'studs': [sh(ring(131, 226, 5) + ring(269, 226, 5), GOLD)],
+    'hoops': [st(ring(126, 250, 17) + ring(274, 250, 17), GOLD, 5.5, p=1)],
+    'flowers': [st(''.join(moved(PETAL, x, 250, 1.05 * k, r + a) for x, r in ((124, 8), (276, -8)) for a, k in ((0, 1.12), (62, .95), (-62, .95), (130, .6), (-130, .6))), GOLD, 4.4, p=1)],
+    'drops': [st('M128 226L128 262M272 226L272 262', GOLD, 3), sh(''.join(moved(STAR, x - 11, 256, .23) for x in (128, 272)), GOLD)],
+}
+BASE_LOOK = {
+    'neck': [sh(BUST, 's0', p=1), sh('M168 288C182 312 218 312 232 288L232 312C214 336 186 336 168 312Z', 's2')],
+    'face': [sh(FACE, 's0', p=1), *cut(FACE, sh('M216 90C224 150 206 190 222 226C230 250 214 270 208 300L290 300L290 90Z', 's1'))],
+    'beard': cut(FACE, sh('M128 196C140 240 160 246 200 240C240 246 260 240 272 196L272 310L128 310Z', 'h0')),
+    'mouth': [sh(MOUTH, 'lip', p=1), st('M176 261.5C190 266 210 266 224 261.5', 'lipline', 1.8)],
+    'chain': [st('M166 328C176 352 190 364 200 368C210 364 224 352 234 328', GOLD, 2), sh(moved('M0 -10C1 -3 3 -1 10 0C3 1 1 3 0 10C-1 3 -3 1 -10 0C-3 -1 -1 -3 0 -10Z', 200, 374, .9), GOLD)],
+}
+
+
+def spots():
+    r, d = random.Random(4), ''
+    for y in range(-10, 420, 42):
+        for x in range(-10 + (y // 42 % 2) * 24, 420, 48):
+            X, Y, R = x + r.uniform(-6, 6), y + r.uniform(-6, 6), r.uniform(10, 14)
+            d += ring(X, Y, R * .72, R * .56, r.uniform(0, 90)) + ring(X + 24, Y + 20, 3.4)
+    return d
+
+
+def hexes(q, R=46):
+    return ''.join('M' + 'L'.join(f'{f1(j * R * 1.5 + q * math.cos(a * math.pi / 3))} {f1((i + (j % 2) * .5) * R * 1.732 + q * math.sin(a * math.pi / 3))}' for a in range(6)) + 'Z' for i in range(-1, 6) for j in range(-1, 7))
+
+
+def mane(R, m, off):
+    return ''.join(moved(f'M-28 0C-34 {-R * .6:.0f} -8 {-R * .86:.0f} 0 {-R}C8 {-R * .86:.0f} 34 {-R * .6:.0f} 28 0Z', 200, 190, 1, 360 / m * i + off) for i in range(m))
+
+
+def both(d):
+    return d + moved(d, 400, 0, 1, 0, -1)
+
+
+def plumes(y, off):
+    return ''.join(moved('M-36 -40C-38 10 -20 44 0 52C20 44 38 10 36 -40Z', x + off, y) for x in range(-40, 460, 66))
+
+
+def swell(y, a, L=133):
+    return f'M-20 {y}' + ''.join(f'C{f1(-20 + L * (i + .3))} {y - a} {f1(-20 + L * (i + .5))} {y - a} {f1(-20 + L * (i + .62))} {y}C{f1(-20 + L * (i + .74))} {y + a * .7:.0f} {f1(-20 + L * (i + .9))} {y + a * .5:.0f} {f1(-20 + L * (i + 1))} {y}' for i in range(4)) + 'L520 420L-20 420Z'
+
+
+def pines(y, h, n, seed):
+    r, d = random.Random(seed), f'M-10 {y}L410 {y}L410 420L-10 420Z'
+    for i in range(n):
+        x, k = 400 * (i + .5) / n + r.uniform(-8, 8), h * r.uniform(.75, 1.15)
+        d += f'M{f1(x)} {f1(y - k)}L{f1(x + k * .3)} {y + 4}L{f1(x - k * .3)} {y + 4}Z'
+    return d
+
+
+def blades(n, seed, lo, hi):
+    r, d = random.Random(seed), ''
+    for i in range(n):
+        x, h, lean = 400 * (i + .5) / n, r.uniform(lo, hi), (-1 if i < n / 2 else 1) * r.uniform(4, 34)
+        d += f'M{f1(x - 7)} 410C{f1(x - 6)} {f1(410 - h * .5)} {f1(x + lean * .4)} {f1(410 - h * .8)} {f1(x + lean)} {f1(410 - h)}C{f1(x + 6 + lean * .4)} {f1(410 - h * .7)} {f1(x + 8)} {f1(410 - h * .4)} {f1(x + 7)} 410Z'
+    return d
+
+
+ALL = 'M0 0L400 0L400 400L0 400Z'
+ANIMAL_ART = {
+    'cheetah': [sh(ALL, '#dfa963'), sh(spots(), '#3a2019')],
+    'lioness': [sh(ALL, '#7a1c30'), sh(mane(196, 18, 0), TERRA, p=1), sh(mane(172, 18, 9), CLAY, p=1), sh(mane(146, 16, 18), SUN, p=1)],
+    'elephant': [sh(ALL, OCEAN), sh(both('M200 20C60 -30 -40 60 -20 210C-10 320 80 330 130 250Z'), '#6f8593', p=1), sh(both('M190 60C90 30 20 90 30 200C36 270 90 270 130 220Z'), '#8ea2ac', p=1),
+                 sh(both('M150 236C112 286 44 268 26 150C-4 280 60 372 178 318Z'), CREAM, p=1)],
+    'turtle': [sh(ALL, '#4d593a'), sh(hexes(42), '#7d8a5f'), sh(hexes(31), LIME), st(hexes(42), GOLD, 1.4, o=.7)],
+    'wolf': [sh(ALL, '#24303c'), sh(ring(200, 150, 138), '#efd49a', p=1), sh(ring(98, 96, 15) + ring(300, 190, 20) + ring(262, 52, 10), '#dfc07c'), sh(pines(270, 120, 9, 3), '#3a4e5f', p=1), sh(pines(330, 110, 11, 6), INK, p=1)],
+    'dolphin': [sh(ALL, '#f1e4d2'), sh(ring(200, 128, 112), SUN, p=1), sh(swell(150, 46), SKY, p=1), sh(swell(218, 46, 120), '#7f97a3', p=1), sh(swell(290, 42, 140), OCEAN, p=1)],
+    'owl': [sh(ALL, '#4a2a1c'), *[x for i, (y, c) in enumerate(((330, '#6d3e25'), (270, SAND), (210, '#e3c79f'), (150, '#8c5633'), (90, SAND), (30, '#6d3e25'))) for x in (sh(plumes(y, 33 * (i % 2)), c, p=1),)]],
+    'hare': [sh(ALL, '#efd9b4'), sh(ring(200, 150, 118), TERRA, p=1), sh(blades(17, 2, 220, 350), LIME, p=1), sh(blades(21, 5, 120, 240), LEAF, p=1)],
+}
+
+
+def table(rows, kind):
+    return '{\n' + ''.join(f"  {k}: {json.dumps(v, separators=(',', ':'))},\n" for k, v in rows.items()) + f'}} satisfies {kind}'
+
+
+with open(f'{ROOT}/src/components/portrait-shapes.ts', 'w') as f:
+    f.write("// Written by scripts/draw-art.py: edit the script and run it again, not this file. What the letters mean is said there.\n\n"
+            "export type Shape = { d: string; f?: string; s?: string; w?: number; o?: number; p?: number; c?: string };\n"
+            "type Shapes = Record<string, readonly Shape[]>;\n\n"
+            f"export const BASE = {table(BASE_LOOK, 'Shapes')};\n\n"
+            f"export const HAIR = {table({k: dict(back=a, front=b) for k, (a, b) in HAIRSTYLES.items()}, 'Record<string, { back: readonly Shape[]; front: readonly Shape[] }>')};\n\n"
+            f"export const TOPS = {table(TOPS, 'Shapes')};\n\nexport const JEWELS = {table(JEWELS, 'Shapes')};\n\nexport const ANIMAL_ART = {table(ANIMAL_ART, 'Shapes')};\n")
 
 
 # ── Body map: a neck-to-ankle form, front and back, drawn around x = 0. The app colours it and makes it tappable. ──

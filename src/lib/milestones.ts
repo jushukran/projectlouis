@@ -1,27 +1,19 @@
-import { useCallback, useState } from 'react';
-
+import type { ANIMAL_ART } from '@/components/portrait-shapes';
+import { useAuth } from '@/lib/auth';
+import type { Look } from '@/lib/look';
 import { supabase } from '@/lib/supabase';
-import type { Animal, ClientAvatar, ClientMilestone, MilestoneKind } from '@/lib/types';
+import type { ClientAvatar, ClientMilestone, MilestoneKind } from '@/lib/types';
 import { must, useLoad } from '@/lib/use-load';
 
-// Animals and kinds mirror the CHECK lists in supabase/migrations/20261225000000_milestones.sql; the thresholds live there.
+// The kinds mirror the CHECK list in supabase/migrations/20261225000000_milestones.sql; the thresholds live there.
 
-export const ANIMALS: readonly { value: Animal; label: string; line: string }[] = [
-  { value: 'cheetah', label: 'Cheetah', line: 'Fast and focused' },
-  { value: 'lioness', label: 'Lioness', line: 'Bold and strong' },
-  { value: 'elephant', label: 'Elephant', line: 'Steady power' },
-  { value: 'wolf', label: 'Wolf', line: 'Built to last' },
-  { value: 'turtle', label: 'Turtle', line: 'Slow and sure' },
-  { value: 'dolphin', label: 'Dolphin', line: 'Playful and light' },
-  { value: 'owl', label: 'Owl', line: 'Calm and wise' },
-  { value: 'hare', label: 'Hare', line: 'Quick and springy' },
-];
+export type MilestoneAnimal = keyof typeof ANIMAL_ART;
 
 /**
  * Smallest first; when several are reached at once the last one gets the party. They cheer effort and showing up, never
  * weight or size, and the animal facts are true: keep both when adding one.
  */
-export const MILESTONES: readonly { kind: MilestoneKind; animal: Animal; tag: string; title: string; line: string }[] = [
+export const MILESTONES: readonly { kind: MilestoneKind; animal: MilestoneAnimal; tag: string; title: string; line: string }[] = [
   { kind: 'workouts_1', animal: 'hare', tag: 'First workout', title: 'Off you hop!', line: 'Your first workout is done. The first jump is the biggest one.' },
   { kind: 'swim_1', animal: 'dolphin', tag: 'First swim', title: 'Made for the water', line: 'Your first swim is in the log. A dolphin would be proud to share your lane.' },
   { kind: 'check_ins_4', animal: 'owl', tag: '4 check-ins', title: 'Wise move', line: 'Four weekly check-ins. Your coach can plan better because you keep them in the loop.' },
@@ -37,18 +29,19 @@ export const MILESTONES: readonly { kind: MilestoneKind; animal: Animal; tag: st
   { kind: 'workouts_50', animal: 'lioness', tag: '50 workouts', title: 'Hear you roar', line: 'Fifty workouts finished. That’s no phase, that’s who you are now.' },
 ];
 
-export type AnimalState = {
+export type AvatarState = {
   /** False until loaded, and while the database doesn't have the feature (its migration is applied by hand): show nothing. */
   available: boolean;
-  animal: Animal | null;
+  look: Look | null;
   earned: readonly MilestoneKind[];
   reload: () => Promise<void>;
 };
 
-const NONE = { available: false, animal: null, earned: [] as MilestoneKind[] };
+const NONE = { available: false, look: null, earned: [] as MilestoneKind[] };
 
-/** A client's animal and milestones: their own, or for the team (RLS: the clients they see). */
-export function useAnimal(userId: string | undefined): AnimalState {
+/** A client's avatar and milestones: their own, or for the team (RLS: the clients they see). */
+export function useAvatar(userId: string | undefined): AvatarState {
+  const { org } = useAuth();
   const { data, reload } = useLoad(async () => {
     if (!userId) return NONE;
     const [avatar, milestones] = await Promise.all([
@@ -62,26 +55,26 @@ export function useAnimal(userId: string | undefined): AnimalState {
     }
     return {
       available: true,
-      animal: (avatar.data as ClientAvatar | null)?.animal ?? null,
+      look: (avatar.data as ClientAvatar | null)?.look ?? null,
       earned: (milestones.data as ClientMilestone[]).map((m) => m.kind),
     };
-  }, [userId]);
+  }, [userId, org?.id]);
   return { ...(data ?? NONE), reload };
 }
 
-/** Every client's animal, for the team's list. */
-export function useClientAnimals() {
+/** Every client's look, for the team's list. */
+export function useClientLooks() {
   const { data } = useLoad(async () => {
-    const { data: rows, error } = await supabase.from('client_avatars').select('user_id, animal');
+    const { data: rows, error } = await supabase.from('client_avatars').select('user_id, look');
     if (error) console.warn('[milestones] not available', error.message);
-    return (rows ?? []) as Pick<ClientAvatar, 'user_id' | 'animal'>[];
+    return (rows ?? []) as Pick<ClientAvatar, 'user_id' | 'look'>[];
   }, []);
-  return new Map((data ?? []).map((a) => [a.user_id, a.animal]));
+  return new Map((data ?? []).map((a) => [a.user_id, a.look]));
 }
 
-export async function pickAnimal(animal: Animal) {
-  const res = must(await supabase.rpc('set_avatar', { p_animal: animal })) as { ok: boolean; reason?: string };
-  if (!res.ok) throw new Error(res.reason === 'not_client' ? 'Only clients pick an animal.' : 'Couldn’t save your animal.');
+export async function saveLook(look: Look) {
+  const res = must(await supabase.rpc('set_avatar', { p_look: look })) as { ok: boolean; reason?: string };
+  if (!res.ok) throw new Error(res.reason === 'not_client' ? 'Only clients make an avatar.' : 'Couldn’t save your avatar.');
 }
 
 /** Asks the server what is new. It counts the records itself, so asking often is harmless. */
@@ -93,9 +86,12 @@ export async function claimMilestones() {
 
 const listeners = new Set<() => void>();
 
-/** Call after saving something that can reach a milestone while the home screen stays open (a run, a goal, a check-in). */
+/**
+ * Call after saving something that can reach a milestone while the home screen stays open (a run, a goal, a check-in).
+ * Waits for the sheet it was saved from to close: iOS drops a modal presented while another is going away.
+ */
 export function progressMade() {
-  listeners.forEach((l) => l());
+  setTimeout(() => listeners.forEach((l) => l()), 800);
 }
 
 export function onProgress(listener: () => void) {
@@ -103,14 +99,4 @@ export function onProgress(listener: () => void) {
   return () => {
     listeners.delete(listener);
   };
-}
-
-/** What to celebrate right now, one party at a time. */
-export function useParty() {
-  const [party, setParty] = useState<{ kind: MilestoneKind; more: number } | null>(null);
-  const celebrate = useCallback((fresh: Awaited<ReturnType<typeof claimMilestones>>) => {
-    const best = fresh.at(-1);
-    if (best) setParty({ kind: best.kind, more: fresh.length - 1 });
-  }, []);
-  return { party, celebrate, end: () => setParty(null) };
 }

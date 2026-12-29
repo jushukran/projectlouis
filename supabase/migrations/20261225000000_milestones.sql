@@ -1,17 +1,19 @@
--- Animal avatars and milestones.
---  * client_avatars: the animal a client picked, one row per client membership. RPC only (set_avatar).
+-- Avatars and milestones.
+--  * client_avatars: the look a client put together, one row per client membership. RPC only (set_avatar). The server
+--    checks only the form (the known parts, each a short name): the options live in src/lib/look.ts, so a new
+--    hairstyle needs no migration; the app draws a name it doesn't know as that part's first option.
 --  * milestones: what a client has reached, one row per kind, kept for good (deleting a run later doesn't take the
 --    milestone back). RPC only: claim_milestones() counts the caller's own records in their current business and adds
 --    what is new, so nobody can award one, to themselves or to others.
 --  * They celebrate effort and showing up. Never weight, body fat or waist: goals on those are not counted.
 --  * The client reads their own rows; the team reads those of the clients they see (owner all, staff the assigned).
---  * The kinds and the animals are mirrored in src/lib/milestones.ts.
+--  * The kinds are mirrored in src/lib/milestones.ts.
 
 create table public.client_avatars (
   id          uuid primary key default gen_random_uuid(),
   org_id      uuid not null references public.organizations (id) on delete cascade,
   user_id     uuid not null,
-  animal      text not null check (animal in ('cheetah', 'lioness', 'elephant', 'wolf', 'turtle', 'dolphin', 'owl', 'hare')),
+  look        jsonb not null check (jsonb_typeof(look) = 'object' and length(look::text) <= 500),
   updated_at  timestamptz not null default now(),
   unique (org_id, user_id),
   foreign key (org_id, user_id) references public.org_members (org_id, user_id) on delete cascade
@@ -38,22 +40,29 @@ create policy team_read on public.milestones for select to authenticated
   using ((select public.is_owner()) or user_id = any ((select public.my_client_ids())::uuid[]));
 revoke insert, update, delete on public.client_avatars, public.milestones from anon, authenticated;
 
--- The client picks (or changes) their animal. Refusals: not_client, invalid.
-create function public.set_avatar(p_animal text) returns jsonb
+-- The client saves (or changes) their look: every part, nothing else. Refusals: not_client, invalid.
+create function public.set_avatar(p_look jsonb) returns jsonb
 language plpgsql security definer set search_path = public as $$
+declare
+  c_parts constant text[] := array['skin', 'hair', 'hair_color', 'lips', 'top', 'top_color', 'jewels', 'beard', 'backdrop'];
 begin
   if public.my_role() is distinct from 'customer' then
     return jsonb_build_object('ok', false, 'reason', 'not_client');
   end if;
-  if p_animal is null or p_animal not in ('cheetah', 'lioness', 'elephant', 'wolf', 'turtle', 'dolphin', 'owl', 'hare') then
+  if p_look is null or jsonb_typeof(p_look) <> 'object' then
     return jsonb_build_object('ok', false, 'reason', 'invalid');
   end if;
-  insert into public.client_avatars as a (org_id, user_id, animal) values (public.current_org(), auth.uid(), p_animal)
-  on conflict (org_id, user_id) do update set animal = excluded.animal, updated_at = now()
+  if not p_look ?& c_parts
+     or exists (select 1 from jsonb_each(p_look) e where e.key <> all (c_parts) or jsonb_typeof(e.value) <> 'string'
+                                                       or (e.value #>> '{}') !~ '^[a-z0-9_]{1,20}$') then
+    return jsonb_build_object('ok', false, 'reason', 'invalid');
+  end if;
+  insert into public.client_avatars as a (org_id, user_id, look) values (public.current_org(), auth.uid(), p_look)
+  on conflict (org_id, user_id) do update set look = excluded.look, updated_at = now()
   where a.org_id = excluded.org_id and a.user_id = excluded.user_id;
   return jsonb_build_object('ok', true);
 end $$;
-alter function public.set_avatar(text) owner to app_definer;
+alter function public.set_avatar(jsonb) owner to app_definer;
 
 -- Adds the milestones the caller has reached and returns only the new ones: {ok, new: [kind, …]}. Refusals: not_client.
 create function public.claim_milestones() returns jsonb
@@ -104,5 +113,5 @@ begin
 end $$;
 alter function public.claim_milestones() owner to app_definer;
 
-revoke execute on function public.set_avatar(text), public.claim_milestones() from public, anon;
-grant  execute on function public.set_avatar(text), public.claim_milestones() to authenticated;
+revoke execute on function public.set_avatar(jsonb), public.claim_milestones() from public, anon;
+grant  execute on function public.set_avatar(jsonb), public.claim_milestones() to authenticated;

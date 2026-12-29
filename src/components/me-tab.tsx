@@ -1,21 +1,22 @@
 import { useState } from 'react';
 
-import { AnimalCard, MilestoneCard } from '@/components/animals';
+import { AvatarCard } from '@/components/avatar-builder';
 import { IntakeForm } from '@/components/intake-form';
 import { IntakeSummary } from '@/components/intake-summary';
+import { MilestoneCard } from '@/components/milestones';
 import { ThemedText } from '@/components/themed-text';
 import { Button, Card, ErrorText, Loading } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
-import type { AnimalState } from '@/lib/milestones';
+import type { AvatarState } from '@/lib/milestones';
 import { supabase } from '@/lib/supabase';
 import type { ClientProfile } from '@/lib/types';
 import { must, useLoad } from '@/lib/use-load';
 
 /**
  * A client's own intake. Until it is submitted this IS the onboarding (the form opens by itself); afterwards
- * it shows their animal, their milestones and the answers with an Edit button. RLS returns only the caller's own row.
+ * it shows their avatar, their milestones and the answers with an Edit button. RLS returns only the caller's own row.
  */
-export function MeTab({ animals }: { animals: AnimalState }) {
+export function MeTab({ avatar }: { avatar: AvatarState }) {
   const { org, session } = useAuth();
   const [editing, setEditing] = useState(false);
   const { data, error, loading, reload } = useLoad(
@@ -55,8 +56,8 @@ export function MeTab({ animals }: { animals: AnimalState }) {
 
   return (
     <>
-      <AnimalCard state={animals} />
-      <MilestoneCard state={animals} />
+      <AvatarCard state={avatar} />
+      <MilestoneCard state={avatar} />
       <IntakeSummary profile={data} />
       <Button title="Edit my answers" icon="pencil" variant="secondary" onPress={() => setEditing(true)} />
     </>

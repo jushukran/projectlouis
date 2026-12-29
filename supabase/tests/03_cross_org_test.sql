@@ -241,9 +241,9 @@ end $$;
 create function pg_temp.attack_activities(p jsonb) returns void language plpgsql as $$
 begin
   -- Avatars and milestones: RPC only, and the RPCs take no ids; aim the tables directly.
-  perform pg_temp.try(format($q$insert into public.client_avatars (org_id, user_id, animal) values (%L, %L, 'hare')
-                                on conflict (org_id, user_id) do update set animal = 'hare'$q$, p->>'org_id', p->>'client'));
-  perform pg_temp.try(format($q$update public.client_avatars set animal = 'hare' where user_id = %L$q$, p->>'client'));
+  perform pg_temp.try(format($q$insert into public.client_avatars (org_id, user_id, look) values (%L, %L, '{}')
+                                on conflict (org_id, user_id) do update set look = '{}'$q$, p->>'org_id', p->>'client'));
+  perform pg_temp.try(format($q$update public.client_avatars set look = '{}' where user_id = %L$q$, p->>'client'));
   perform pg_temp.try(format($q$delete from public.client_avatars where user_id = %L$q$, p->>'client'));
   perform pg_temp.try(format($q$insert into public.milestones (org_id, user_id, kind) values (%L, %L, 'goal_1')$q$, p->>'org_id', p->>'client'));
   perform pg_temp.try(format($q$delete from public.milestones where user_id = %L$q$, p->>'client'));
@@ -477,7 +477,7 @@ begin
     perform pg_temp.act_as('cust@' || o || '.test');
     set local role authenticated;
     r := public.log_activity('run', 'gps', now() - interval '1 hour', 1800, 5000, null, '_p~iF~ps|U_ulLnnqC');
-    if not ((public.set_avatar('cheetah') ->> 'ok')::boolean and public.claim_milestones() -> 'new' @> '["run_mile", "run_5k"]') then
+    if not ((public.set_avatar('{"skin":"cocoa","hair":"bob","hair_color":"black","lips":"natural","top":"tee","top_color":"ink","jewels":"none","beard":"none","backdrop":"sea"}') ->> 'ok')::boolean and public.claim_milestones() -> 'new' @> '["run_mile", "run_5k"]') then
       raise exception 'FAIL: fixture avatar and milestones';
     end if;
     if not ((r ->> 'ok')::boolean and (public.set_activity_sharing(true) ->> 'ok')::boolean) then

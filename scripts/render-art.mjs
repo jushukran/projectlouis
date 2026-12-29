@@ -9,7 +9,7 @@ const dir = process.argv[2];
 const out = path.join(import.meta.dirname, '..', 'assets', 'art');
 // Width in pixels: about three times the largest size each is shown at.
 const WIDTH = { welcome: 1100, hills: 1200, spark: 96, 'muse-peek': 420 };
-const widthOf = (name) => WIDTH[name] ?? (name.startsWith('icon-') ? 192 : name.startsWith('animal-') ? 480 : 540);
+const widthOf = (name) => WIDTH[name] ?? (name.startsWith('icon-') ? 192 : 540);
 
 const browser = await chromium.launch();
 const page = await browser.newPage();

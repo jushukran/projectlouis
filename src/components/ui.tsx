@@ -617,7 +617,8 @@ function TabButton<T extends string>({ item, selected, onPress }: { item: TabIte
 }
 
 /** Top of a page: its name, a line about it, and the Muse rising into view. */
-export function Banner({ art, title, line, children }: PropsWithChildren<{ art: ArtName; title: string; line?: string | null }>) {
+/** `picture` replaces the Muse `art`. */
+export function Banner({ art, picture, title, line, children }: PropsWithChildren<{ art: ArtName; picture?: ReactNode; title: string; line?: string | null }>) {
   const theme = useTheme();
   return (
     <Animated.View entering={ENTER} style={[styles.banner, { backgroundColor: theme.tintSoft, borderColor: theme.glassEdge }]}>
@@ -630,7 +631,7 @@ export function Banner({ art, title, line, children }: PropsWithChildren<{ art: 
       </View>
       <View style={styles.bannerArt}>
         <PopUp height={124} delay={120}>
-          <Muse name={art} size={116} delay={600} />
+          {picture ?? <Muse name={art} size={116} delay={600} />}
         </PopUp>
       </View>
     </Animated.View>
