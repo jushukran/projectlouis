@@ -26,8 +26,14 @@ business must never read, change or reference another business's rows.
 - Expected refusals return `{ok:false, reason}`; they are not exceptions.
 - UI: brand tokens in `src/constants/theme.ts` (light/dark); a business's colours are laid over them
   (`src/lib/brand.ts`). Shared components in `src/components/ui.tsx`. Icons: `@react-native-vector-icons/lucide`.
+  Illustrations and the body map's shapes come from `scripts/draw-art.py` + `scripts/render-art.mjs` (never edit the
+  files they write).
   Homes switch content with a state-driven `TabBar`, not router tabs. Detail screens use `detailScreenOptions`
   (Back, or Home when opened by URL).
+- 3D moves (`src/lib/moves.ts`): our own copy in `moves3d/` (packed, read by
+  `move-pack.ts`; made and checked by `scripts/import-moves.mjs`, don't edit by hand), served at `/moves3d`. Local preview: `cp -r moves3d public/` (gitignored; delete it before a native export).
+  An exercise finds its move by NAME (`moveFor`: catalogue name or `ALIASES`). Player: `src/vendor/talktofit` (MIT, keep
+  the licences) in the DOM component `move-player.tsx`; `move-cache.ts` keeps the 40 most recently used moves per device.
 - Flags: `src/lib/features.ts` (`EXPO_PUBLIC_SUBSCRIPTIONS`); DB switch `platform_settings.subscriptions_enabled`.
 
 ## Invariants

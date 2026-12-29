@@ -4,8 +4,8 @@ import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text
 import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Art, Print } from '@/components/art';
-import { PopUp, Scene } from '@/components/cub';
+import { Art, Hills } from '@/components/art';
+import { PopUp, Portrait } from '@/components/muse';
 import { ThemedText } from '@/components/themed-text';
 import { BrandMark, Button, ErrorText, Field, Segmented } from '@/components/ui';
 import { Brand, Fonts, Radius, Spacing } from '@/constants/theme';
@@ -30,7 +30,7 @@ export default function SignIn() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
-  // Room for the scene beside the text, at full height; on narrower screens it sits on top.
+  // Room for the portrait beside the text, at full height; on narrower screens it sits on top.
   const wide = width >= 900 && width > height * 1.15;
   // Arriving from a business's public page (/join/<slug>): a new account joins that business (as pending).
   const params = useLocalSearchParams<{ org?: string; mode?: string; intent?: string }>();
@@ -91,16 +91,16 @@ export default function SignIn() {
     return (
       <View style={[styles.flex, wide && styles.introWide, { backgroundColor: Brand.ink }]}>
       {wide ? (
-        <View style={styles.sceneSide}>
-          <Scene height={height + 1} />
+        <View style={styles.portraitSide}>
+          <Portrait height={height} />
         </View>
       ) : null}
       <ScrollView
         style={styles.flex}
         contentContainerStyle={[styles.intro, wide && styles.introCentre, { paddingBottom: insets.bottom + Spacing.four }]}>
         {wide ? null : (
-          <View style={styles.scene}>
-            <Scene height={Math.round(width * 0.54)} />
+          <View style={styles.portrait}>
+            <Portrait height={Math.round(Math.min(width * 1.02, height * 0.5))} />
           </View>
         )}
         <View style={styles.introInner}>
@@ -112,7 +112,7 @@ export default function SignIn() {
             </View>
           </View>
           <Text style={styles.introTitle}>
-            Strong in <Text style={{ color: Brand.light }}>every</Text> phase.
+            Strong in <Text style={{ color: Brand.light, fontStyle: 'italic' }}>every</Text> phase.
           </Text>
           <Text style={styles.heroBody}>
             Coaching, workouts and food that move with your cycle, not against it.
@@ -157,7 +157,7 @@ export default function SignIn() {
       style={[styles.flex, { backgroundColor: theme.background }]}>
       <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
         <View style={[styles.hero, { backgroundColor: Brand.ink, paddingTop: insets.top + Spacing.five }]}>
-          <Print name="night" />
+          <Hills />
           <View style={styles.brandRow}>
             <BrandMark size={56} />
             <View>
@@ -238,7 +238,7 @@ export default function SignIn() {
           </View>
           <View pointerEvents="none" style={styles.peek}>
             <PopUp height={78} delay={350}>
-              <Art name="cub-peek" size={104} ratio={200 / 130} />
+              <Art name="muse-peek" size={104} ratio={400 / 260} />
             </PopUp>
           </View>
         </View>
@@ -253,11 +253,10 @@ const styles = StyleSheet.create({
   introInner: { width: '100%', maxWidth: 440, alignSelf: 'center', gap: Spacing.three },
   introWide: { flexDirection: 'row' },
   introCentre: { justifyContent: 'center', paddingTop: Spacing.four },
-  sceneSide: { flex: 1, overflow: 'hidden' },
+  portraitSide: { flex: 1, overflow: 'hidden' },
   introBrand: { marginBottom: 0 },
-  introTitle: { fontFamily: Fonts.rounded, color: '#FFFFFF', fontSize: 36, lineHeight: 40, fontWeight: 900, letterSpacing: -1 },
-  // The foot is clipped by a pixel: scaled down, its last row blends with the sky behind it and shows as a line.
-  scene: { marginHorizontal: -Spacing.four, marginBottom: Spacing.three, overflow: 'hidden' },
+  introTitle: { fontFamily: Fonts.display, color: '#FFFFFF', fontSize: 40, lineHeight: 46, fontWeight: 500, letterSpacing: -0.4 },
+  portrait: { marginHorizontal: -Spacing.four, marginBottom: Spacing.three, overflow: 'hidden' },
   features: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginVertical: Spacing.two },
   feature: {
     flexBasis: '47%',
@@ -270,8 +269,8 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(255, 255, 255, 0.14)',
   },
   featureHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  featureTitle: { flex: 1, fontFamily: Fonts.rounded, color: '#FFFFFF', fontSize: 14, lineHeight: 18, fontWeight: 800 },
-  featureBody: { color: '#C7D3CC', fontSize: 13, lineHeight: 18 },
+  featureTitle: { flex: 1, color: '#FFFFFF', fontSize: 14, lineHeight: 18, fontWeight: 700 },
+  featureBody: { color: '#D9C6BA', fontSize: 13, lineHeight: 18 },
   haveAccount: { alignSelf: 'center', padding: Spacing.two },
   haveAccountText: { color: '#FFFFFF', fontSize: 15, fontWeight: 700, textDecorationLine: 'underline' },
   scroll: { flexGrow: 1, paddingBottom: Spacing.five },
@@ -294,20 +293,20 @@ const styles = StyleSheet.create({
     maxWidth: 440,
     alignSelf: 'center',
   },
-  brandName: { fontFamily: Fonts.rounded, color: '#FFFFFF', fontSize: 22, fontWeight: 800, letterSpacing: -0.3 },
+  brandName: { fontFamily: Fonts.display, color: '#FFFFFF', fontSize: 23, fontWeight: 600 },
   brandTag: { color: Brand.light, fontSize: 11, fontWeight: 800, letterSpacing: 1.2 },
   heroTitle: {
-    fontFamily: Fonts.rounded,
+    fontFamily: Fonts.display,
     color: '#FFFFFF',
     fontSize: 30,
     lineHeight: 36,
-    fontWeight: 800,
+    fontWeight: 600,
     letterSpacing: -0.5,
     width: '100%',
     maxWidth: 440,
     alignSelf: 'center',
   },
-  heroBody: { color: '#D8E2DC', fontSize: 16, lineHeight: 24, width: '100%', maxWidth: 440, alignSelf: 'center' },
+  heroBody: { color: '#E6D6CA', fontSize: 16, lineHeight: 24, width: '100%', maxWidth: 440, alignSelf: 'center' },
   cardWrap: { marginTop: -48, width: '92%', maxWidth: 440, alignSelf: 'center' },
   card: {
     padding: Spacing.four,

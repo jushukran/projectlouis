@@ -1,13 +1,15 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
-import { Linking, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Linking, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { Celebrate } from '@/components/celebrate';
+import { prefetch } from '@/components/move-cache';
 import { ThemedText } from '@/components/themed-text';
 import { Banner, Button, Card, Empty, ErrorText, Icon, Loading, Notice, Screen } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useAuth } from '@/lib/auth';
+import { moveFor, useMoves, type Move } from '@/lib/moves';
 import { formatSeconds, formatTarget, PROGRAM_REFUSAL } from '@/lib/programs';
 import { supabase } from '@/lib/supabase';
 import type { Exercise, SetLog, Workout, WorkoutEntry, WorkoutSession } from '@/lib/types';
@@ -28,6 +30,7 @@ export default function WorkoutScreen() {
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const [finished, setFinished] = useState(false);
+  const { library } = useMoves();
   const { data, error, loading, reload } = useLoad(async () => {
     const [workout, entries, open] = await Promise.all([
       supabase.from('workouts').select('*').eq('id', id).maybeSingle(),
@@ -48,6 +51,15 @@ export default function WorkoutScreen() {
       open: must(open) as (WorkoutSession & { set_logs: SetLog[] }) | null,
     };
   }, [id, uid]);
+
+  // On the web the workout's 3D moves are fetched ahead, so they open at once in a gym with poor signal. (The phone app
+  // keeps them in the player's web view, out of reach from here: there a move is kept once it was opened.)
+  const loadedEntries = data?.entries;
+  useEffect(() => {
+    if (Platform.OS !== 'web' || !library || !loadedEntries) return;
+    const moves = loadedEntries.map((e) => moveFor(library, e.exercises)).filter((m): m is Move => !!m);
+    prefetch(library, moves).catch((e) => console.warn('[workout] fetching the 3D moves ahead failed', e));
+  }, [library, loadedEntries]);
 
   async function call(fn: 'start_workout' | 'finish_workout', args: Record<string, string>) {
     setBusy(true);
@@ -77,7 +89,7 @@ export default function WorkoutScreen() {
 
   return (
     <Screen refreshing={loading} onRefresh={reload}>
-      <Banner art="cub-lift" title={workout.name} line={workout.notes}>
+      <Banner art="muse-lift" title={workout.name} line={workout.notes}>
         {open ? <ThemedText type="small">In progress. Tick each set as you finish it.</ThemedText> : null}
       </Banner>
       {!open && role === 'customer' ? (
@@ -91,7 +103,7 @@ export default function WorkoutScreen() {
       <ErrorText>{error}</ErrorText>
       <Notice tone="warning">{note}</Notice>
       {entries.map((e) => (
-        <EntryCard key={e.id} entry={e} sessionId={open?.id ?? null} logs={open?.set_logs.filter((l) => l.workout_exercise_id === e.id) ?? []} />
+        <EntryCard key={e.id} entry={e} move={moveFor(library, e.exercises)} sessionId={open?.id ?? null} logs={open?.set_logs.filter((l) => l.workout_exercise_id === e.id) ?? []} />
       ))}
       {open ? (
         <Button
@@ -118,7 +130,7 @@ export default function WorkoutScreen() {
   );
 }
 
-function EntryCard({ entry, sessionId, logs }: { entry: Entry; sessionId: string | null; logs: SetLog[] }) {
+function EntryCard({ entry, move, sessionId, logs }: { entry: Entry; move: Move | null; sessionId: string | null; logs: SetLog[] }) {
   const ex = entry.exercises;
   const count = Math.min(20, Math.max(entry.sets, ...logs.map((l) => l.set_no)));
   const [extra, setExtra] = useState(0);
@@ -130,6 +142,9 @@ function EntryCard({ entry, sessionId, logs }: { entry: Entry; sessionId: string
       </ThemedText>
       {ex.cues ? <ThemedText type="small">{ex.cues}</ThemedText> : null}
       {entry.notes ? <ThemedText type="small">Coach: {entry.notes}</ThemedText> : null}
+      {move ? (
+        <Button title="See the move" icon="rotate-3d" variant="secondary" onPress={() => router.push({ pathname: '/move/[id]', params: { id: move.id } })} />
+      ) : null}
       {ex.video_url ? (
         <Button title="Watch demo" icon="play" variant="secondary" onPress={() => Linking.openURL(ex.video_url!)} />
       ) : null}

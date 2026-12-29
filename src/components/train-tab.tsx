@@ -3,13 +3,15 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { ActivityView } from '@/components/activity-view';
+import { MuscleFinder } from '@/components/muscle-finder';
 import { Paywall } from '@/components/paywall';
 import { ThemedText } from '@/components/themed-text';
-import { Badge, Card, Empty, ErrorText, Heading, Loading, Segmented } from '@/components/ui';
+import { Badge, Button, Card, Empty, ErrorText, Heading, Loading, Segmented } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { useAccess } from '@/lib/access';
 import { useAuth } from '@/lib/auth';
 import { formatDay } from '@/lib/format';
+import { useMoves } from '@/lib/moves';
 import { supabase } from '@/lib/supabase';
 import type { Program, ProgramAssignment, Workout, WorkoutSession } from '@/lib/types';
 import { must, useLoad } from '@/lib/use-load';
@@ -18,21 +20,22 @@ import { must, useLoad } from '@/lib/use-load';
 type Current = ProgramAssignment & { programs: Program | null };
 type WorkoutRow = Workout & { workout_exercises: { count: number }[] };
 
-/** The client's Train tab: their program's workouts, or their activities (GPS recording and manual log). */
+/** The client's Train tab: their program's workouts, its exercises by muscle, or their activities (GPS recording and manual log). */
 export function TrainTab() {
   const { session } = useAuth();
-  const [section, setSection] = useState<'workouts' | 'activity'>('workouts');
+  const [section, setSection] = useState<'workouts' | 'muscles' | 'activity'>('workouts');
   return (
     <>
       <Segmented
         options={[
           { value: 'workouts', label: 'Workouts' },
+          { value: 'muscles', label: 'Muscles' },
           { value: 'activity', label: 'Activity' },
         ]}
         value={section}
         onChange={setSection}
       />
-      {section === 'workouts' ? <Workouts /> : session ? <ActivityView clientId={session.user.id} asClient /> : null}
+      {section === 'workouts' ? <Workouts /> : section === 'muscles' ? <MuscleFinder /> : session ? <ActivityView clientId={session.user.id} asClient /> : null}
     </>
   );
 }
@@ -42,6 +45,7 @@ function Workouts() {
   const { session } = useAuth();
   const uid = session?.user.id ?? '';
   const { locked } = useAccess();
+  const { library } = useMoves();
   const { data, error, loading } = useLoad(async () => {
     const current = must(
       await supabase.from('program_assignments').select('*, programs(*)').eq('user_id', uid).is('ended_at', null).maybeSingle(),
@@ -99,6 +103,15 @@ function Workouts() {
           ) : (
             <Empty icon="dumbbell">Your coach is still building this program.</Empty>
           )}
+          {library ? (
+            <Card>
+              <ThemedText type="smallBold">Spot the mistake</ThemedText>
+              <ThemedText type="small" themeColor="textSecondary">
+                Watch five moves and say what’s off. Training your eye trains your form.
+              </ThemedText>
+              <Button title="Play" icon="eye" variant="accent" onPress={() => router.push('/quiz')} />
+            </Card>
+          ) : null}
         </>
       ) : (
         <Empty icon="clipboard-list">No program yet. Your coach will assign one after reviewing your intake.</Empty>

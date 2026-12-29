@@ -33,6 +33,20 @@ export const EQUIPMENT: Opt<Equipment> = [
   { value: 'other', label: 'Other' },
 ];
 
+/** What someone has to train with; an exercise fits when everything it needs is in `has` (null = a full gym). */
+export const KITS = [
+  { value: 'any', label: 'Full gym', has: null },
+  { value: 'dumbbells', label: 'Dumbbells', has: ['none', 'dumbbell', 'bench'] },
+  { value: 'bodyweight', label: 'Bodyweight', has: ['none'] },
+] as const satisfies readonly { value: string; label: string; has: readonly Equipment[] | null }[];
+export type Kit = (typeof KITS)[number]['value'];
+
+export function fitsKit(equipment: readonly Equipment[], kit: Kit) {
+  const has: readonly Equipment[] | null = KITS.find((k) => k.value === kit)?.has ?? null;
+  // Untagged exercises can't be promised to someone without a gym.
+  return !has || (equipment.length > 0 && equipment.every((e) => has.includes(e)));
+}
+
 export const MEASURES: Opt<Measure> = [
   { value: 'reps', label: 'Reps' },
   { value: 'time', label: 'Time' },

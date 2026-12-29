@@ -22,13 +22,13 @@ import {
 import { supabase } from '@/lib/supabase';
 import type { CycleDay, CycleGuidance, CyclePhase, CycleTopic, Flow, LhTest, Mucus, Symptom } from '@/lib/types';
 
-/** Phase colours from the brand tokens: fuchsia, forest green, ocean blue, leopard gold. Fills only, never text. */
+/** Phase colours from the brand tokens: terracotta, sage, slate, gold. Fills only, never text. */
 export function usePhaseColors(): Record<CyclePhase, string> {
   const theme = useTheme();
   return { menstrual: theme.primary, follicular: theme.success, ovulatory: theme.info, luteal: theme.accent };
 }
 
-/** "Day 12 · Follicular" with the phase's colour dot. `onDark` for the forest header card. */
+/** "Day 12 · Follicular" with the phase's colour dot. `onDark` for the dark header card. */
 export function PhaseTag({ prediction, onDark }: { prediction: Prediction; onDark?: boolean }) {
   const colors = usePhaseColors();
   const theme = useTheme();

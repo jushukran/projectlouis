@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { BodyMap } from '@/components/body-map';
 import { TeamChallenges } from '@/components/challenges-view';
 import { ExerciseForm } from '@/components/exercise-form';
 import { ThemedText } from '@/components/themed-text';
@@ -9,6 +10,7 @@ import { Badge, Button, Card, Chips, Empty, ErrorText, Field, Loading, Notice, S
 import { Spacing } from '@/constants/theme';
 import { useAuth } from '@/lib/auth';
 import { labelsOf } from '@/lib/intake';
+import { moveFor, useMoves } from '@/lib/moves';
 import { EQUIPMENT, MUSCLES, PROGRAM_REFUSAL } from '@/lib/programs';
 import { supabase } from '@/lib/supabase';
 import type { Exercise, Muscle, Program } from '@/lib/types';
@@ -104,6 +106,7 @@ function ProgramList() {
 
 function ExerciseLibrary() {
   const { role } = useAuth();
+  const { library } = useMoves();
   const [muscle, setMuscle] = useState<Muscle | 'all'>('all');
   const [search, setSearch] = useState('');
   const [editing, setEditing] = useState<Exercise | 'new' | null>(null);
@@ -127,6 +130,7 @@ function ExerciseLibrary() {
   }
 
   if (loading && !data) return <Loading />;
+  const editingMove = editing && editing !== 'new' ? moveFor(library, editing) : null;
   const q = search.trim().toLowerCase();
   const rows = (data ?? []).filter(
     (e) => (muscle === 'all' || e.muscles.includes(muscle)) && (!q || e.name.toLowerCase().includes(q)),
@@ -135,16 +139,31 @@ function ExerciseLibrary() {
   return (
     <>
       <Sheet visible={!!editing} onClose={() => setEditing(null)} title={editing === 'new' ? 'New exercise' : 'Edit exercise'}>
+        {editingMove ? (
+          <Button
+            title="See the move"
+            icon="rotate-3d"
+            variant="secondary"
+            onPress={() => {
+              setEditing(null);
+              router.push({ pathname: '/move/[id]', params: { id: editingMove.id } });
+            }}
+          />
+        ) : null}
         {editing ? (
           <ExerciseForm exercise={editing === 'new' ? null : editing} onDone={() => (setEditing(null), reload())} />
         ) : null}
       </Sheet>
       <Button title="New exercise" icon="plus" onPress={() => setEditing('new')} />
+      {library ? (
+        <Button title={`Browse ${library.list.length} moves in 3D`} icon="rotate-3d" variant="accent" onPress={() => router.push('/moves')} />
+      ) : null}
       {role === 'owner' ? (
         <Button title="Add the starter library" icon="library" variant="secondary" onPress={seed} busy={seeding} />
       ) : null}
       <Notice tone="success">{seedNote}</Notice>
       <Field label="Search" value={search} onChangeText={setSearch} placeholder="Exercise name" />
+      <BodyMap value={muscle} onChange={setMuscle} />
       <Chips options={[{ value: 'all' as const, label: 'All' }, ...MUSCLES]} value={muscle} onChange={setMuscle} />
       <ErrorText>{error}</ErrorText>
       {rows.length ? (
@@ -154,6 +173,7 @@ function ExerciseLibrary() {
               <ThemedText type="smallBold" style={styles.flex} numberOfLines={1}>
                 {e.name}
               </ThemedText>
+              {moveFor(library, e) ? <Badge label="3D" tone="success" /> : null}
               {e.video_url ? <Badge label="Video" tone="info" /> : null}
               {e.archived ? <Badge label="Archived" /> : null}
             </View>

@@ -189,14 +189,14 @@ export function SettingsTab() {
             <Button title={logo ? 'Change logo' : 'Add logo'} icon="image" variant="secondary" busy={busy === 'logo'} onPress={pickLogo} />
           </View>
         </View>
-        <Field label="Main colour" value={primary} onChangeText={setPrimary} autoCapitalize="none" placeholder="#A61E5E" />
-        <Field label="Accent colour" value={accent} onChangeText={setAccent} autoCapitalize="none" placeholder="#F2A541" />
+        <Field label="Main colour" value={primary} onChangeText={setPrimary} autoCapitalize="none" placeholder="#96382F" />
+        <Field label="Accent colour" value={accent} onChangeText={setAccent} autoCapitalize="none" placeholder="#DFAE56" />
         <Field
           label="Header colour"
           value={header}
           onChangeText={setHeader}
           autoCapitalize="none"
-          placeholder="#0E2A22"
+          placeholder="#2A1215"
           hint="#RRGGBB, or leave empty for the app's defaults. Text colours are picked for contrast."
         />
         {!colourOk ? <Notice tone="warning">Colours must look like #1A2B3C.</Notice> : null}

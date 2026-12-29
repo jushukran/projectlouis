@@ -42,7 +42,7 @@ export default function NewBusiness() {
 
   return (
     <Screen>
-      <Banner art="cub-shop" title="Start your business" line="Name it now, make it yours later." />
+      <Banner art="muse-shop" title="Start your business" line="Name it now, make it yours later." />
       <ThemedText>You become the owner. Your other businesses stay in the account menu.</ThemedText>
       <Card>
         <Field label="Business name" value={name} onChangeText={setName} placeholder="e.g. Sparkle Co" />

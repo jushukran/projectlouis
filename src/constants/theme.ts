@@ -12,102 +12,102 @@ import '@/global.css';
 
 import { Platform } from 'react-native';
 
-// Her palette ("Amazon": rainforest green, fuchsia, leopard, ocean blue). Contrast-checked to WCAG AA.
+// Her palette (cut paper: wine, terracotta, clay, cream, gold). Contrast-checked to WCAG AA; the illustrations use the
+// same colours (scripts/draw-art.py).
 export const Brand = {
   name: 'Embody',
   tagline: 'Train in sync with your cycle',
-  ink: '#0E2A22', // forest green: headers, hero
-  deep: '#0A1915',
-  primary: '#A61E5E', // fuchsia: buttons, selection
-  light: '#F08DBB', // fuchsia on dark backgrounds
-  accent: '#C99A55', // leopard gold
-  ocean: '#1C5C80', // ocean blue: info badges
+  ink: '#2A1215', // deep wine-brown: headers, hero
+  deep: '#170C0C',
+  primary: '#96382F', // terracotta: buttons, selection
+  light: '#EDBB8B', // clay on dark backgrounds
+  accent: '#DFAE56', // gold
+  ocean: '#4F6679', // slate: info badges
 } as const;
 
 export const Colors = {
   light: {
-    text: '#14241F',
-    textSecondary: '#5A6862',
-    background: '#F7F2EA',
+    text: '#2A1518',
+    textSecondary: '#6E5852',
+    background: '#F6EEE2',
     surface: '#FFFFFF',
     raised: '#FFFFFF',
-    backgroundElement: '#EDE5D8',
-    backgroundSelected: '#E2D8C7',
-    border: '#E3DACB',
+    backgroundElement: '#EDE1D0',
+    backgroundSelected: '#E4D3BD',
+    border: '#E3D3BE',
     primary: Brand.primary,
-    primaryDeep: '#6E1240',
+    primaryDeep: '#6B2320',
     onPrimary: '#FFFFFF',
     tint: Brand.primary,
-    tintSoft: '#F6E1EA',
+    tintSoft: '#F3DDCF',
     onTint: '#FFFFFF',
     accent: Brand.accent,
     accentDeep: '#93683A',
     onAccent: Brand.deep,
     info: Brand.ocean,
-    infoSoft: '#DDEBF3',
+    infoSoft: '#E1E6EA',
     header: Brand.ink,
     onHeader: '#FFFFFF',
-    danger: '#C0392B',
+    danger: '#B3261E',
     dangerSoft: '#FBE6E3',
-    success: '#2A6E4C',
-    successSoft: '#DFF0E6',
-    warning: '#9A5A00',
+    success: '#4C6240',
+    successSoft: '#E5EBDB',
+    warning: '#8A5200',
     warningSoft: '#FCEFD6',
-    shadow: 'rgba(14, 42, 34, 0.08)',
+    shadow: 'rgba(42, 18, 21, 0.10)',
     glass: 'rgba(255, 255, 255, 0.62)',
     glassPressed: 'rgba(255, 255, 255, 0.42)',
     glassStrong: 'rgba(255, 251, 246, 0.86)',
     glassEdge: 'rgba(255, 255, 255, 0.85)',
     glassHighlight: 'rgba(255, 255, 255, 0.9)',
-    glassTrack: 'rgba(237, 229, 216, 0.6)',
+    glassTrack: 'rgba(237, 225, 208, 0.6)',
   },
   dark: {
-    text: '#ECE6DA',
-    textSecondary: '#A0ADA7',
-    background: '#0A1915',
-    surface: '#10241E',
-    raised: '#1D3A31',
-    backgroundElement: '#152E26',
-    backgroundSelected: '#1C3A30',
-    border: '#1F3B32',
-    primary: '#C02A70',
-    primaryDeep: '#7A1747',
+    text: '#F3E7DA',
+    textSecondary: '#BBA49A',
+    background: '#170C0C',
+    surface: '#241314',
+    raised: '#3A2122',
+    backgroundElement: '#2E1A1A',
+    backgroundSelected: '#422726',
+    border: '#432A29',
+    primary: '#A8443A',
+    primaryDeep: '#6B2320',
     onPrimary: '#FFFFFF',
     tint: Brand.light,
-    tintSoft: '#3A1428',
-    onTint: '#2A0716',
+    tintSoft: '#432019',
+    onTint: '#2A1215',
     accent: Brand.accent,
     accentDeep: '#8A6233',
     onAccent: Brand.deep,
-    info: '#7CC3E8',
-    infoSoft: '#0F2C3A',
-    header: '#081511',
+    info: '#A9BCC6',
+    infoSoft: '#26313A',
+    header: '#120909',
     onHeader: '#FFFFFF',
     danger: '#FF7A75',
     dangerSoft: '#3B1820',
-    success: '#5DD39E',
-    successSoft: '#0E3A2A',
+    success: '#A9BE8C',
+    successSoft: '#28321F',
     warning: '#FFB84D',
     warningSoft: '#3A2A0C',
     shadow: 'rgba(0, 0, 0, 0)',
-    glass: 'rgba(20, 46, 38, 0.58)',
-    glassPressed: 'rgba(29, 58, 49, 0.7)',
-    glassStrong: 'rgba(14, 33, 27, 0.88)',
+    glass: 'rgba(58, 33, 34, 0.55)',
+    glassPressed: 'rgba(74, 44, 44, 0.7)',
+    glassStrong: 'rgba(36, 19, 20, 0.92)',
     glassEdge: 'rgba(255, 255, 255, 0.10)',
     glassHighlight: 'rgba(255, 255, 255, 0.08)',
-    glassTrack: 'rgba(21, 46, 38, 0.6)',
+    glassTrack: 'rgba(46, 26, 26, 0.6)',
   },
 } as const;
 
 export type ThemeColor = keyof typeof Colors.light & keyof typeof Colors.dark;
 
 export const Fonts = Platform.select({
-  ios: { sans: 'system-ui', serif: 'ui-serif', rounded: 'ui-rounded', mono: 'ui-monospace' },
-  default: { sans: 'normal', serif: 'serif', rounded: 'normal', mono: 'monospace' },
+  ios: { sans: 'system-ui', display: 'ui-serif', mono: 'ui-monospace' },
+  default: { sans: 'normal', display: 'serif', mono: 'monospace' },
   web: {
-    sans: 'var(--font-display)',
-    serif: 'var(--font-serif)',
-    rounded: 'var(--font-rounded)',
+    sans: 'var(--font-sans)',
+    display: 'var(--font-display)',
     mono: 'var(--font-mono)',
   },
 });

@@ -44,3 +44,6 @@ NOTES.md
 
 # Supabase CLI cache
 supabase/.temp/
+
+# Copy of moves3d/ for local preview (cp -r moves3d public/)
+public/moves3d/

@@ -26,7 +26,7 @@ export default function Welcome() {
 
   return (
     <Screen refreshing={checking} onRefresh={checkAgain}>
-      <Banner art="cub-hello" title="So glad you’re here" line="One more step and you’re in." />
+      <Banner art="muse-hello" title="So glad you’re here" line="One more step and you’re in." />
       <ThemedText type="smallBold">Signed in as {profile?.email ?? session?.user.email}</ThemedText>
       <ErrorText>{profileError ? `Couldn't load your profile: ${profileError}` : null}</ErrorText>
       <InviteCards invites={invites} />

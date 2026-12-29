@@ -89,7 +89,7 @@ export default function ProgramScreen() {
 
   return (
     <Screen refreshing={loading} onRefresh={reload}>
-      <Banner art="cub-plan" title={program.name} line="Add workouts, then the exercises in each one." />
+      <Banner art="muse-plan" title={program.name} line="Add workouts, then the exercises in each one." />
       <ProgramDetails key={program.id + program.archived} program={program} onSaved={reload} />
       <ErrorText>{error ?? actionError}</ErrorText>
 

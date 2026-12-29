@@ -18,12 +18,12 @@ import type { Organization } from '@/lib/types';
 
 SplashScreen.preventAutoHideAsync();
 
-// Web only: the rounded display font (--font-rounded in global.css). CSS @import is dropped by the bundler.
-if (typeof document !== 'undefined' && !document.getElementById('font-nunito')) {
+// Web only: the display font (--font-display in global.css). CSS @import is dropped by the bundler.
+if (typeof document !== 'undefined' && !document.getElementById('font-display')) {
   const link = document.createElement('link');
-  link.id = 'font-nunito';
+  link.id = 'font-display';
   link.rel = 'stylesheet';
-  link.href = 'https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&display=swap';
+  link.href = 'https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,600&display=swap';
   document.head.appendChild(link);
 }
 
@@ -90,6 +90,11 @@ function RootNavigator() {
         <Stack.Screen name="client/[id]" options={{ title: 'Client', ...detailScreenOptions }} />
         <Stack.Screen name="program/[id]" options={{ title: 'Program', ...detailScreenOptions }} />
         <Stack.Screen name="workout/[id]" options={{ title: 'Workout', ...detailScreenOptions }} />
+        <Stack.Screen name="move/[id]" options={{ title: 'The move', ...detailScreenOptions }} />
+        <Stack.Screen name="quiz" options={{ title: 'Spot the mistake', ...detailScreenOptions }} />
+      </Stack.Protected>
+      <Stack.Protected guard={hasAccess && role !== 'customer'}>
+        <Stack.Screen name="moves" options={{ title: '3D library', ...detailScreenOptions }} />
       </Stack.Protected>
     </Stack>
   );

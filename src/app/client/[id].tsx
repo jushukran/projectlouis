@@ -39,7 +39,7 @@ export default function ClientScreen() {
   return (
     <Screen refreshing={loading} onRefresh={reload}>
       <Banner
-        art="cub-hello"
+        art="muse-hello"
         title={person.full_name || person.email}
         line={person.phone ? `${person.email} · ${person.phone}` : person.email}>
         <Badge label={STATUS_LABEL[status]} tone={STATUS_TONE[status]} />

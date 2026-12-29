@@ -107,6 +107,9 @@ jobs:
       - name: Export web build
         run: npx expo export -p web
 
+      # The 3D exercise moves are served beside the app. Not in public/: that folder also ships inside the phone app.
+      - run: cp -r moves3d dist/moves3d
+
       # Single-page app: GitHub Pages serves 404.html for unknown paths, so deep links such as
       # /<repo>/item/<id> load the app, which then routes client-side.
       - run: cp dist/index.html dist/404.html

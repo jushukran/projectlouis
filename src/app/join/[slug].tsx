@@ -53,7 +53,7 @@ export default function Join() {
   const logo = logoUrl(org.logo_path);
   return (
     <Screen>
-      <Banner art="cub-crew" title={org.name} line="Come and train with us.">
+      <Banner art="muse-crew" title={org.name} line="Come and train with us.">
         {logo ? <Image source={logo} style={styles.logo} contentFit="contain" /> : null}
       </Banner>
       <ErrorText>{error}</ErrorText>

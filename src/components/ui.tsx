@@ -26,8 +26,8 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Print, type ArtName } from '@/components/art';
-import { Cub, PopUp } from '@/components/cub';
+import { type ArtName } from '@/components/art';
+import { Muse, PopUp } from '@/components/muse';
 import { ThemedText } from '@/components/themed-text';
 import { Brand, Fonts, MaxContentWidth, Radius, Spacing } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
@@ -66,7 +66,7 @@ function usePress(to = 0.97) {
 }
 
 /**
- * Behind every screen (decorative): soft brand blobs and a faint leopard print. Static on purpose: it sits outside
+ * Behind every screen (decorative): soft brand blobs. Static on purpose: it sits outside
  * the ScrollView, so scrolling never repaints it, and the glass cards above show it through their translucent fill
  * (no live blur in lists).
  */
@@ -87,7 +87,6 @@ function Aura() {
           },
         ]}
       />
-      <Print name="soft" opacity={0.06} />
     </View>
   );
 }
@@ -169,8 +168,8 @@ type ButtonProps = {
 
 export function Button({ title, onPress, variant = 'primary', icon, disabled, busy }: ButtonProps) {
   const theme = useTheme();
-  // Candy buttons: a darker edge under the pill that presses down. Drawn as a solid offset shadow, not a thicker
-  // bottom border: iOS draws a seam where border colours meet on a rounded corner.
+  // Cut-paper buttons: a flat sheet with a thin darker edge under it that presses down. The edge is an offset shadow,
+  // not a thicker bottom border: iOS draws a seam where border colours meet on a rounded corner.
   const { bg, fg, border, edge } = {
     primary: { bg: theme.primary, fg: theme.onPrimary, border: theme.primary, edge: theme.primaryDeep },
     accent: { bg: theme.accent, fg: theme.onAccent, border: theme.accent, edge: theme.accentDeep },
@@ -192,7 +191,7 @@ export function Button({ title, onPress, variant = 'primary', icon, disabled, bu
           backgroundColor: bg,
           borderColor: border,
           opacity: inactive ? 0.5 : 1,
-          boxShadow: press.pressed && !inactive ? `0 1px 0 ${edge}` : `0 4px 0 ${edge}, 0 8px 18px ${theme.shadow}`,
+          boxShadow: press.pressed && !inactive ? `0 0 0 ${edge}` : `0 2px 0 ${edge}, 0 6px 14px ${theme.shadow}`,
         },
         variant !== 'secondary' && styles.gloss,
         press.pressed && !inactive && styles.pressed,
@@ -418,7 +417,7 @@ export function Sheet({
                 marginTop: insets.top + Spacing.five,
                 backgroundColor: theme.background,
                 borderColor: theme.glassEdge,
-                boxShadow: `inset 0 1px 0 ${theme.glassHighlight}, 0 -8px 32px rgba(10, 25, 21, 0.25)`,
+                boxShadow: `inset 0 1px 0 ${theme.glassHighlight}, 0 -8px 32px rgba(23, 12, 12, 0.25)`,
                 backgroundImage: GLASS_SHEEN,
               },
             ]}>
@@ -501,7 +500,7 @@ export function Empty({ children, icon = 'inbox' }: PropsWithChildren<{ icon?: I
   return (
     <Animated.View entering={ENTER} style={styles.empty}>
       {art ? (
-        <Cub name={art} size={124} />
+        <Muse name={art} size={124} />
       ) : (
         <View style={[styles.emptyIcon, { backgroundColor: theme.tintSoft }]}>
           <Icon name={icon} size={24} color={theme.tint} />
@@ -577,7 +576,7 @@ export function Glass({ style, children }: PropsWithChildren<{ style?: Component
   return (
     <View style={[{ overflow: 'hidden' }, style]}>
       <BlurView intensity={40} tint={dark ? 'dark' : 'light'} style={StyleSheet.absoluteFill} />
-      <View style={[StyleSheet.absoluteFill, { backgroundColor: dark ? 'rgba(14,33,27,0.55)' : 'rgba(255,251,246,0.5)' }]} />
+      <View style={[StyleSheet.absoluteFill, { backgroundColor: dark ? 'rgba(36,19,20,0.55)' : 'rgba(255,251,246,0.5)' }]} />
       {children}
     </View>
   );
@@ -617,7 +616,7 @@ function TabButton<T extends string>({ item, selected, onPress }: { item: TabIte
   );
 }
 
-/** Top of a page: its name, a line about it, and the cub popping up on a leopard spot. */
+/** Top of a page: its name, a line about it, and the Muse rising into view. */
 export function Banner({ art, title, line, children }: PropsWithChildren<{ art: ArtName; title: string; line?: string | null }>) {
   const theme = useTheme();
   return (
@@ -630,35 +629,32 @@ export function Banner({ art, title, line, children }: PropsWithChildren<{ art: 
         {children}
       </View>
       <View style={styles.bannerArt}>
-        <View style={styles.bannerSpot}>
-          <Print name="rose" />
-        </View>
         <PopUp height={124} delay={120}>
-          <Cub name={art} size={116} delay={600} />
+          <Muse name={art} size={116} delay={600} />
         </PopUp>
       </View>
     </Animated.View>
   );
 }
 
-// Empty states: the cub for each icon.
+// Empty states: the Muse for each icon.
 const EMPTY_ART: Partial<Record<IconName, ArtName>> = {
-  'chart-column': 'cub-chart',
-  'clipboard-check': 'cub-plan',
-  'clipboard-list': 'cub-plan',
-  'flower-2': 'cub-yoga',
-  'message-circle': 'cub-chat',
-  'party-popper': 'cub-party',
-  'search-x': 'cub-search',
-  calendar: 'cub-date',
-  dumbbell: 'cub-lift',
-  footprints: 'cub-shoe',
-  image: 'cub-camera',
-  library: 'cub-read',
-  ruler: 'cub-tape',
-  target: 'cub-target',
-  trophy: 'cub-trophy',
-  users: 'cub-crew',
+  'chart-column': 'muse-chart',
+  'clipboard-check': 'muse-plan',
+  'clipboard-list': 'muse-plan',
+  'flower-2': 'muse-yoga',
+  'message-circle': 'muse-chat',
+  'party-popper': 'muse-party',
+  'search-x': 'muse-search',
+  calendar: 'muse-date',
+  dumbbell: 'muse-lift',
+  footprints: 'muse-shoe',
+  image: 'muse-camera',
+  library: 'muse-read',
+  ruler: 'muse-tape',
+  target: 'muse-target',
+  trophy: 'muse-trophy',
+  users: 'muse-crew',
 };
 
 /** Placeholder app mark: the app's initial on a brand tile. Replace with the real logo (assets/images/icon.png). */
@@ -697,9 +693,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: Spacing.two,
   },
-  buttonText: { fontFamily: Fonts.rounded, fontSize: 17, fontWeight: 800, textAlign: 'center', flexShrink: 1 },
-  pressed: { top: 3 },
-  gloss: { backgroundImage: 'linear-gradient(180deg, rgba(255,255,255,0.22) 0%, rgba(255,255,255,0) 55%)' },
+  buttonText: { fontSize: 16, fontWeight: 600, letterSpacing: 0.2, textAlign: 'center', flexShrink: 1 },
+  pressed: { top: 2 },
+  gloss: { backgroundImage: 'linear-gradient(180deg, rgba(255,255,255,0.10) 0%, rgba(255,255,255,0) 55%)' },
   field: { gap: 6 },
   label: { fontSize: 14, lineHeight: 20, fontWeight: 600 },
   input: { minHeight: 50, borderRadius: Radius.md, borderWidth: 1.5, paddingHorizontal: 14, paddingVertical: 12, fontSize: 16 },
@@ -710,7 +706,7 @@ const styles = StyleSheet.create({
   segmentPill: { position: 'absolute', top: SEG_PAD, bottom: SEG_PAD, left: SEG_PAD, borderRadius: Radius.pill },
   segment: { flex: 1, borderRadius: Radius.pill, paddingVertical: 9, paddingHorizontal: 4, alignItems: 'center' },
   sheetRoot: { flex: 1, justifyContent: 'flex-end' },
-  backdrop: { backgroundColor: 'rgba(10, 25, 21, 0.45)' },
+  backdrop: { backgroundColor: 'rgba(23, 12, 12, 0.5)' },
   sheetWrap: { maxHeight: '100%', width: '100%', maxWidth: MaxContentWidth, alignSelf: 'center' },
   sheet: {
     borderTopLeftRadius: Radius.lg,
@@ -754,7 +750,6 @@ const styles = StyleSheet.create({
   },
   bannerText: { flex: 1, gap: 4, paddingVertical: Spacing.three },
   bannerArt: { width: 136, alignSelf: 'stretch', minHeight: 124, alignItems: 'center', justifyContent: 'flex-end' },
-  bannerSpot: { position: 'absolute', width: 150, height: 150, borderRadius: 75, right: -22, bottom: -34, overflow: 'hidden' },
   emptyIcon: { width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center' },
   loading: { paddingVertical: Spacing.five },
   tabBar: { position: 'absolute', left: 0, right: 0, bottom: 0, borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 6 },
@@ -776,5 +771,5 @@ const styles = StyleSheet.create({
   tabBadgeText: { color: '#FFFFFF', fontSize: 10, fontWeight: 800 },
   tabLabel: { fontSize: 11, lineHeight: 14 },
   mark: { alignItems: 'center', justifyContent: 'center' },
-  markText: { fontFamily: Fonts.rounded, fontWeight: 800 },
+  markText: { fontFamily: Fonts.display, fontWeight: 600 },
 });

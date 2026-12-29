@@ -2,8 +2,8 @@ import { useEffect } from 'react';
 import { Modal, StyleSheet, View } from 'react-native';
 import Animated, { interpolate, useAnimatedStyle, useReducedMotion, useSharedValue, type SharedValue } from 'react-native-reanimated';
 
-import { Art, Print } from '@/components/art';
-import { Cub } from '@/components/cub';
+import { Art } from '@/components/art';
+import { Muse } from '@/components/muse';
 import { ThemedText } from '@/components/themed-text';
 import { Button } from '@/components/ui';
 import { Radius, Spacing } from '@/constants/theme';
@@ -11,15 +11,15 @@ import { useTheme } from '@/hooks/use-theme';
 import { play } from '@/lib/motion';
 
 // A fan over her head, so nothing crosses the text below.
-const HEARTS = Array.from({ length: 12 }, (_, i) => ({
+const SPARKS = Array.from({ length: 12 }, (_, i) => ({
   angle: Math.PI * (1 + i / 11),
   far: i % 2 ? 135 : 170,
   size: i % 3 ? 16 : 24,
   start: (i % 4) * 0.06,
 }));
 
-/** One heart of the burst. All of them read the same clock, each a little later than the last. */
-function Heart({ clock, angle, far, size, start }: { clock: SharedValue<number> } & (typeof HEARTS)[number]) {
+/** One spark of the burst. All of them read the same clock, each a little later than the last. */
+function Spark({ clock, angle, far, size, start }: { clock: SharedValue<number> } & (typeof SPARKS)[number]) {
   const style = useAnimatedStyle(() => {
     const t = Math.min(1, Math.max(0, (clock.get() - start) / 0.8));
     return {
@@ -32,13 +32,13 @@ function Heart({ clock, angle, far, size, start }: { clock: SharedValue<number> 
     };
   });
   return (
-    <Animated.View style={[styles.heart, style]}>
-      <Art name="heart" size={size} />
+    <Animated.View style={[styles.spark, style]}>
+      <Art name="spark" size={size} />
     </Animated.View>
   );
 }
 
-/** A finished thing worth a cheer: the cub jumps in a burst of hearts. Stays until the button (or Android back). */
+/** A finished thing worth a cheer: the Muse with a trophy and a burst of gold. Stays until the button (or Android back). */
 export function Celebrate({ visible, title, line, onDone }: { visible: boolean; title: string; line: string; onDone: () => void }) {
   return (
     <Modal visible={visible} transparent animationType="fade" statusBarTranslucent onRequestClose={onDone}>
@@ -57,11 +57,8 @@ function Party({ title, line, onDone }: { title: string; line: string; onDone: (
   return (
     <View accessibilityViewIsModal style={[styles.party, { backgroundColor: theme.background, borderColor: theme.glassEdge }]}>
       <View style={styles.stage}>
-        <View style={styles.spot}>
-          <Print name="rose" />
-        </View>
-        {reduce ? null : HEARTS.map((h, i) => <Heart key={i} clock={clock} {...h} />)}
-        <Cub name="cub-trophy" size={170} delay={200} />
+        {reduce ? null : SPARKS.map((s, i) => <Spark key={i} clock={clock} {...s} />)}
+        <Muse name="muse-trophy" size={190} delay={200} />
       </View>
       <ThemedText type="subtitle" style={styles.centre}>
         {title}
@@ -75,10 +72,9 @@ function Party({ title, line, onDone }: { title: string; line: string; onDone: (
 }
 
 const styles = StyleSheet.create({
-  overlay: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: Spacing.four, backgroundColor: 'rgba(10, 25, 21, 0.55)' },
+  overlay: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: Spacing.four, backgroundColor: 'rgba(23, 12, 12, 0.6)' },
   party: { width: '100%', maxWidth: 360, borderRadius: Radius.lg + 6, borderWidth: StyleSheet.hairlineWidth, padding: Spacing.four, gap: 10 },
   stage: { height: 200, alignItems: 'center', justifyContent: 'flex-end' },
-  spot: { position: 'absolute', width: 190, height: 190, borderRadius: 95, bottom: 0, overflow: 'hidden' },
-  heart: { position: 'absolute', bottom: 90 },
+  spark: { position: 'absolute', bottom: 90 },
   centre: { textAlign: 'center' },
 });
