@@ -1,14 +1,18 @@
 import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { Art, Print } from '@/components/art';
+import { PopUp, Scene } from '@/components/cub';
 import { ThemedText } from '@/components/themed-text';
-import { Art, BrandMark, Button, ErrorText, Field, Print, Scene, Segmented } from '@/components/ui';
+import { BrandMark, Button, ErrorText, Field, Segmented } from '@/components/ui';
 import { Brand, Fonts, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { Features } from '@/lib/features';
 import { endSentence } from '@/lib/format';
+import { enter } from '@/lib/motion';
 import { supabase } from '@/lib/supabase';
 import type { OrgPublic } from '@/lib/types';
 import { useLoad } from '@/lib/use-load';
@@ -114,14 +118,14 @@ export default function SignIn() {
             Coaching, workouts and food that move with your cycle, not against it.
           </Text>
           <View style={styles.features}>
-            {FEATURES.map((f) => (
-              <View key={f.title} style={styles.feature}>
+            {FEATURES.map((f, i) => (
+              <Animated.View key={f.title} entering={enter(i)} style={styles.feature}>
                 <View style={styles.featureHead}>
                   <Art name={f.art} size={36} />
                   <Text style={styles.featureTitle}>{f.title}</Text>
                 </View>
                 <Text style={styles.featureBody}>{f.body}</Text>
-              </View>
+              </Animated.View>
             ))}
           </View>
           <Button
@@ -233,7 +237,9 @@ export default function SignIn() {
             )}
           </View>
           <View pointerEvents="none" style={styles.peek}>
-            <Art name="cub-peek" size={104} ratio={200 / 130} />
+            <PopUp height={78} delay={350}>
+              <Art name="cub-peek" size={104} ratio={200 / 130} />
+            </PopUp>
           </View>
         </View>
       </ScrollView>
@@ -277,8 +283,8 @@ const styles = StyleSheet.create({
     borderBottomLeftRadius: 28,
     borderBottomRightRadius: 28,
   },
-  // Paws over the card's top edge.
-  peek: { position: 'absolute', right: 20, top: -60 },
+  // Paws over the card's top edge; the box hides her until she pops up (10 of headroom for the overshoot).
+  peek: { position: 'absolute', right: 20, top: -70, paddingTop: 10, overflow: 'hidden' },
   brandRow: {
     flexDirection: 'row',
     alignItems: 'center',

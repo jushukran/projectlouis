@@ -2,6 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Linking, Pressable, StyleSheet, TextInput, View } from 'react-native';
 
+import { Celebrate } from '@/components/celebrate';
 import { ThemedText } from '@/components/themed-text';
 import { Banner, Button, Card, Empty, ErrorText, Icon, Loading, Notice, Screen } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
@@ -26,6 +27,7 @@ export default function WorkoutScreen() {
   const uid = auth?.user.id ?? '';
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
+  const [finished, setFinished] = useState(false);
   const { data, error, loading, reload } = useLoad(async () => {
     const [workout, entries, open] = await Promise.all([
       supabase.from('workouts').select('*').eq('id', id).maybeSingle(),
@@ -98,13 +100,20 @@ export default function WorkoutScreen() {
           variant="accent"
           busy={busy}
           onPress={async () => {
-            if (await call('finish_workout', { p_session: open.id })) {
-              if (router.canGoBack()) router.back();
-              else router.replace('/');
-            }
+            if (await call('finish_workout', { p_session: open.id })) setFinished(true);
           }}
         />
       ) : null}
+      <Celebrate
+        visible={finished}
+        title="Workout done!"
+        line={`${workout.name} is in the bag. Go and get some water.`}
+        onDone={() => {
+          setFinished(false);
+          if (router.canGoBack()) router.back();
+          else router.replace('/');
+        }}
+      />
     </Screen>
   );
 }

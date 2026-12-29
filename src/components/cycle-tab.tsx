@@ -9,9 +9,10 @@ import {
   PhaseTag,
   predictionLine,
 } from '@/components/cycle-ui';
+import { Cub } from '@/components/cub';
 import { Paywall } from '@/components/paywall';
 import { ThemedText } from '@/components/themed-text';
-import { Art, Button, Card, Chips, ErrorText, Heading, Loading, Notice } from '@/components/ui';
+import { Button, Card, Chips, ErrorText, Heading, Loading, Notice } from '@/components/ui';
 import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useAccess } from '@/lib/access';
@@ -96,7 +97,7 @@ export function CycleTab() {
         {p.phase ? (
           <>
             <View style={styles.phase}>
-              <Art name={`phase-${p.phase}`} size={104} />
+              <Cub name={`phase-${p.phase}`} size={104} />
               <View style={styles.phaseText}>
                 <PhaseTag prediction={p} onDark />
                 <ThemedText type="small" style={{ color: theme.onHeader }}>

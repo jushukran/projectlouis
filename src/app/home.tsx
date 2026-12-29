@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import type { ArtName } from '@/components/art';
 import { ClientsTab } from '@/components/clients-tab';
 import { CycleTab } from '@/components/cycle-tab';
 import { GuidanceTab } from '@/components/guidance-tab';
@@ -13,7 +14,7 @@ import { SettingsTab } from '@/components/settings-tab';
 import { SubscriptionBanner } from '@/components/subscription';
 import { TeamTab } from '@/components/team-tab';
 import { TrainTab } from '@/components/train-tab';
-import { Banner, Screen, TabBar, type ArtName, type TabItem } from '@/components/ui';
+import { Banner, Screen, TabBar, type TabItem } from '@/components/ui';
 import { useTheme } from '@/hooks/use-theme';
 import { useAuth } from '@/lib/auth';
 

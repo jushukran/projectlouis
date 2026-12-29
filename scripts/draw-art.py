@@ -198,7 +198,12 @@ def arm(d):
     return line(d, CARAMEL, 19) + line(d, FUR, 16.5)
 
 
-def cub(pose='hold', eyes='open', prop=None, back='', front='', top=HOT, legs=FOREST, c_bow=HOT, crown=False, size=.66):
+WAVING_ARM = (arm('M131 128C156 128 172 112 176 92') + dot(177, 88, 10, CREAM) + ''.join(dot(x, y, 2.3, ROSE) for x, y in ((173, 86), (177, 83), (181, 86)))
+              + dot(177, 91, 3.3, ROSE))
+
+
+def cub(pose='hold', eyes='open', prop=None, back='', front='', top=HOT, legs=FOREST, c_bow=HOT, crown=False, size=.66, loose=False):
+    """loose leaves the waving arm out: it is its own file, so the app can move it."""
     tail = 'M136 184C176 190 184 158 168 138'
     b = back + line(tail, FUR, 13) + line('M171 146C171 143 170 140 168 138', COCOA, 13) + oval(172, 172, 3, 5, COCOA, 70) + oval(158, 183, 3, 5, COCOA, 100)
     if pose == 'lotus':
@@ -214,7 +219,7 @@ def cub(pose='hold', eyes='open', prop=None, back='', front='', top=HOT, legs=FO
         return b + head(eyes, c_bow, crown) + front + dot(32, 40, 9.5, CREAM) + dot(168, 40, 9.5, CREAM)
     if pose == 'wave':
         b += arm('M70 126C54 138 50 152 56 164') + dot(57, 166, 9, CREAM) + head(eyes, c_bow, crown)
-        return b + arm('M131 128C156 128 172 112 176 92') + dot(177, 88, 10, CREAM) + ''.join(dot(x, y, 2.3, ROSE) for x, y in ((173, 86), (177, 83), (181, 86))) + dot(177, 91, 3.3, ROSE) + front
+        return b + ('' if loose else WAVING_ARM) + front
     b += head(eyes, c_bow, crown)
     if prop:
         b += at(100 - 48 * size, 156 - 48 * size, size, PROP[prop])
@@ -233,7 +238,7 @@ blanket = fill('M64 116C40 134 32 166 36 194H164C168 166 160 134 136 116C120 128
 blanket += ''.join(at(x, y, .14, fill(HEART, W)) for x, y in ((50, 160), (76, 148), (92, 172), (112, 150), (136, 162), (66, 178), (122, 176))) + oval(88, 134, 9, 8, CREAM) + oval(112, 134, 9, 8, CREAM)
 
 CUBS = {
-    'cub-hello': cub('wave', 'wink', front=at(16, 60, .2, fill(HEART, HOT)) + at(30, 40, .12, fill(HEART, ROSE))),
+    'cub-hello': cub('wave', 'wink', loose=True, front=at(16, 60, .2, fill(HEART, HOT)) + at(30, 40, .12, fill(HEART, ROSE))),
     'cub-lift': cub('up', back=barbell, legs=PINK),
     'cub-plan': cub(prop='plan', eyes='wink'),
     'cub-chart': cub(prop='chart', top=OCEAN, front=sparkle(26, 70, 1) + sparkle(180, 96, .8, ROSE)),
@@ -255,8 +260,11 @@ CUBS = {
     'phase-ovulatory': cub('up', 'heart', crown=True, front=sparkle(12, 78, .9) + sparkle(188, 78, .9) + sparkle(52, 14, .6, ROSE) + sparkle(150, 12, .7, ROSE)),
     'phase-luteal': cub(prop='mug', eyes='closed', top=GOLD, legs=PINK, size=.7),
 }
+CUBS['cub-hello-arm'] = WAVING_ARM
 for name, body in CUBS.items():
     save(name, 200, 200, body, 2)
+
+save('heart', 96, 96, fill(HEART, HOT), 2)
 
 # Head and paws over an edge: sits on the top border of a card.
 save('cub-peek', 200, 130, head('open') + oval(62, 120, 14, 10, CREAM) + oval(138, 120, 14, 10, CREAM) + ''.join(line(f'M{x} 117V123', SAND, 2.4) for x in (57, 66, 134, 143)), 2)
@@ -299,7 +307,9 @@ b += cloud(210, 350, 1, .55) + cloud(800, 372, 1.2, .5) + cloud(60, 420, .9, .4)
 b += fill('M0 470C140 400 250 430 360 452C470 474 560 430 660 444C780 460 880 410 1000 452V640H0Z', '#c4457f') + fill('M0 510C160 460 300 500 500 506C700 512 840 460 1000 506V640H0Z', FOREST)
 b += frond(120, 590, 250, -20, LEAF) + frond(40, 600, 270, 12, '#17473a') + frond(880, 590, 250, 20, LEAF) + frond(960, 600, 270, -12, '#17473a') + frond(262, 610, 150, -30, '#358259') + frond(738, 610, 150, 30, '#358259')
 b += fill('M0 588C200 544 330 562 500 566C670 570 820 544 1000 588V640H0Z', INK)
-b += oval(500, 574, 120, 11, DEEP) + at(354, 290, 1.46, CUBS['cub-lift'])
+b += oval(500, 574, 120, 11, DEEP)
 for x, y, r, c in ((318, 584, 30, HOT), (268, 604, 22, ROSE), (366, 606, 18, ROSE), (682, 584, 30, HOT), (732, 604, 22, ROSE), (634, 606, 18, ROSE), (150, 600, 24, HOT), (850, 600, 24, HOT)):
     b += oval(x - r, y + r * .5, r * .8, r * .32, LEAF, 24) + oval(x + r, y + r * .5, r * .8, r * .32, LEAF, -24) + flower(x, y, r, c, W if c == ROSE else BLUSH)
 save('scene', 1000, 640, b, 1.5)
+# The cub on her own, in the same frame, so the app can move her over the scene.
+save('scene-cub', 1000, 640, at(354, 290, 1.46, CUBS['cub-lift']), 1.5)
